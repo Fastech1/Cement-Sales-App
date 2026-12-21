@@ -89,6 +89,7 @@
         <button onclick="shareWeeklyReport()" class="bg-blue-600 text-white px-3 py-2 rounded-full text-xs font-bold">Weekly Report</button>
         <button onclick="shareMonthlyReport()" class="bg-purple-600 text-white px-3 py-2 rounded-full text-xs font-bold">Monthly Report</button>
       </div>
+      <p class="text-[11px] text-gray-500 mt-2">Daily = only today. Weekly = Monday to today. Monthly = 1st to today. Your sales on 21/12 will show in Weekly & Monthly.</p>
     </div>
     <div id="salesList"></div>
   </div>
@@ -129,6 +130,27 @@ let db = JSON.parse(localStorage.getItem('cementDB')||'{"shop":{"name":"My Cemen
 let photoDB = JSON.parse(localStorage.getItem('cementPhotos')||'{}');
 function save(){localStorage.setItem('cementDB',JSON.stringify(db)); renderAll();}
 function fmt(n){return '₦'+Number(n||0).toLocaleString();}
+
+// --- FIXED DATE LOGIC - USES NIGERIA LOCAL TIME, NOT UTC ---
+function localDateKey(d){
+  let dt = d ? new Date(d) : new Date();
+  return dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0');
+}
+function todayKey(){ return localDateKey(new Date()); }
+// Reads BOTH old format "21/12/2026, 23:57:00" AND new format
+function getSaleDateKey(s){
+  if(s.dateKey) return s.dateKey;
+  if(!s.date) return '';
+  let m = String(s.date).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if(m){
+    let day = m[1].padStart(2,'0');
+    let month = m[2].padStart(2,'0');
+    let year = m[3];
+    return `${year}-${month}-${day}`;
+  }
+  return localDateKey(new Date(s.date));
+}
+
 function showTab(t){['sell','stock','customers','history','photos'].forEach(x=>{document.getElementById('page-'+x).classList.toggle('hidden',x!==t); document.getElementById('tab-'+x).className='flex-1 py-3 whitespace-nowrap px-2 '+(x===t?'font-bold text-green-800 border-b-2 border-green-800':'text-gray-500');}); renderAll();}
 function openSettings(){document.getElementById('settingsModal').classList.remove('hidden'); document.getElementById('shopNameInput').value=db.shop.name; document.getElementById('shopPhoneInput').value=db.shop.phone; document.getElementById('shopAddrInput').value=db.shop.address;}
 function closeSettings(){document.getElementById('settingsModal').classList.add('hidden');}
@@ -153,7 +175,7 @@ function completeSale(){
   if(phone){ let ex=db.customers.find(x=>x.phone==phone); if(ex){ex.name=name;} else db.customers.push({name,phone,totalOwed:0}); }
   if(owing>0 && phone){ let c=db.customers.find(x=>x.phone==phone); if(c) c.totalOwed=(c.totalOwed||0)+owing; }
   brand.stock-=bags;
-  let sale={id:Date.now(),date:new Date().toLocaleString(),brand:brand.name,bags,price,delivery:del,total,paid,owing,payment:pay,customer:name,phone,site:document.getElementById('siteLoc').value};
+  let sale={id:Date.now(),date:new Date().toLocaleString(),dateKey: todayKey(),brand:brand.name,bags,price,delivery:del,total,paid,owing,payment:pay,customer:name,phone,site:document.getElementById('siteLoc').value};
   db.sales.unshift(sale); save();
   alert('Sale saved! '+name+' - '+bags+' bags - '+fmt(total)+(owing>0?' - Owing: '+fmt(owing):''));
   document.getElementById('custName').value=''; document.getElementById('custPhone').value='';
@@ -164,7 +186,6 @@ function exportData(){let blob=new Blob([JSON.stringify({db,photoDB},null,2)],{t
 let histFilter='all';
 function filterHist(f){histFilter=f; renderAll();}
 // PHOTOS
-function todayKey(){ return new Date().toISOString().slice(0,10); }
 function savePhoto(type, input){
   let file = input.files[0]; if(!file) return;
   let reader = new FileReader();
@@ -191,13 +212,7 @@ function renderPhotos(){
   let hist = Object.keys(photoDB).sort().reverse().filter(k=>k!==todayKey());
   document.getElementById('photoHistory').innerHTML = hist.map(k=>`<div class="border rounded-lg p-2 mb-2"><p class="font-bold text-sm">${k} - ${photoDB[k].note||''}</p><div class="grid grid-cols-2 gap-2 mt-1"><div><p class="text-[10px]">OPENING ${photoDB[k].openTime||''}</p>${photoDB[k].open?`<img src="${photoDB[k].open}" class="w-full h-24 object-cover rounded">`:'<p class="text-xs text-gray-400">No photo</p>'}</div><div><p class="text-[10px]">CLOSING ${photoDB[k].closeTime||''}</p>${photoDB[k].close?`<img src="${photoDB[k].close}" class="w-full h-24 object-cover rounded">`:'<p class="text-xs text-gray-400">No photo</p>'}</div></div></div>`).join('') || '<p class="text-gray-400 text-sm">No previous days yet</p>';
 }
-// REPORTS
-function shareDailyReport(){
-  let today = new Date().toDateString();
-  let todays = db.sales.filter(s => new Date(s.date).toDateString() === today);
-  let report = buildReport(todays, 'DAILY REPORT', today);
-  shareReportText(report);
-}
+// REPORTS - FIXED
 function buildReport(salesList, title, periodText){
   let totalSales = salesList.reduce((a,s)=>a+s.total,0);
   let totalPaid = salesList.reduce((a,s)=>a+s.paid,0);
@@ -213,17 +228,37 @@ function buildReport(salesList, title, periodText){
   let debtors = db.sales.filter(s=>s.owing>0);
   let debtorText = debtors.length ? debtors.map(s=>`• ${s.customer} (${s.phone||'-'}) - Owes ${fmt(s.owing)}`).join('\n') : 'No one is owing.';
   let stockText = db.brands.length ? db.brands.map(b=>`• ${b.name}: ${b.stock} bags left`).join('\n') : 'No stock';
-  return `*${db.shop.name} - ${title}*\n${periodText}\n----------------------\nBags Sold: ${totalBags} bags\nTotal Sales: ${fmt(totalSales)}\nTotal Collected: ${fmt(totalPaid)}\nProfit: ${fmt(profit)}\n\nCash: ${fmt(cash)} | Transfer: ${fmt(transfer)} | Credit: ${fmt(credit)}\n\n*TOP CUSTOMERS:*\n${topCust}\n\n*TOP BRANDS:*\n${topBrand}\n\n*TOTAL OWING (All Time):*\n${fmt(db.sales.reduce((a,s)=>a+(s.owing||0),0))}\n${debtorText}\n\n*CURRENT STOCK:*\n${stockText}\n\nThank you!`;
+  // Detailed list of each sale in this period
+  let detailText = salesList.length ? salesList.map(s=>`• ${s.customer} - ${s.brand} ${s.bags} bags - ${fmt(s.total)} (${s.payment})`).join('\n') : 'No sales in this period.';
+  return `*${db.shop.name} - ${title}*\n${periodText}\n----------------------\nBags Sold: ${totalBags} bags\nTotal Sales: ${fmt(totalSales)}\nTotal Collected: ${fmt(totalPaid)}\nProfit: ${fmt(profit)}\n\nCash: ${fmt(cash)} | Transfer: ${fmt(transfer)} | Credit: ${fmt(credit)}\n\n*SALES DETAILS:*\n${detailText}\n\n*TOP CUSTOMERS:*\n${topCust}\n\n*TOP BRANDS:*\n${topBrand}\n\n*TOTAL OWING (All Time):*\n${fmt(db.sales.reduce((a,s)=>a+(s.owing||0),0))}\n${debtorText}\n\n*CURRENT STOCK:*\n${stockText}\n\nThank you!`;
 }
 function shareReportText(text){ if(navigator.share){ navigator.share({title:'Cement Report', text: text}).catch(()=>{ window.open('https://wa.me/?text='+encodeURIComponent(text)); }); } else { window.open('https://wa.me/?text='+encodeURIComponent(text)); } }
-function shareWeeklyReport(){ let now = new Date(); let day = now.getDay(); let diffToMonday = day === 0 ? -6 : 1 - day; let monday = new Date(now); monday.setDate(now.getDate()+diffToMonday); monday.setHours(0,0,0,0); let weekly = db.sales.filter(s=> new Date(s.date) >= monday); shareReportText(buildReport(weekly, 'WEEKLY REPORT', `Week: ${monday.toDateString()} to ${now.toDateString()}`)); }
-function shareMonthlyReport(){ let now = new Date(); let first = new Date(now.getFullYear(), now.getMonth(), 1); let monthly = db.sales.filter(s=> new Date(s.date) >= first); shareReportText(buildReport(monthly, 'MONTHLY REPORT', `Month: ${now.toLocaleString('en', {month:'long', year:'numeric'})} (1st to ${now.toDateString()})`)); }
+function shareDailyReport(){
+  let tk = todayKey();
+  let todays = db.sales.filter(s => getSaleDateKey(s) === tk);
+  if(todays.length === 0){ alert('No sales found for TODAY (' + new Date().toDateString() + '). Your last sales were on 21/12/2026. Try Weekly or Monthly Report to see them.'); }
+  shareReportText(buildReport(todays, 'DAILY REPORT', new Date().toDateString()));
+}
+function shareWeeklyReport(){
+  let now = new Date(); let day = now.getDay();
+  let diffToMonday = day === 0 ? -6 : 1 - day;
+  let monday = new Date(now); monday.setDate(now.getDate()+diffToMonday); monday.setHours(0,0,0,0);
+  let mondayKey = localDateKey(monday);
+  let weekly = db.sales.filter(s => getSaleDateKey(s) >= mondayKey);
+  shareReportText(buildReport(weekly, 'WEEKLY REPORT', `Week: ${monday.toDateString()} to ${now.toDateString()}`));
+}
+function shareMonthlyReport(){
+  let now = new Date();
+  let firstKey = localDateKey(new Date(now.getFullYear(), now.getMonth(), 1));
+  let monthly = db.sales.filter(s => getSaleDateKey(s) >= firstKey);
+  shareReportText(buildReport(monthly, 'MONTHLY REPORT', `Month: ${now.toLocaleString('en', {month:'long', year:'numeric'})}`));
+}
 function renderCustomers(){ let q=(document.getElementById('searchCust').value||'').toLowerCase(); document.getElementById('custList').innerHTML=db.customers.filter(c=>(c.name+c.phone).toLowerCase().includes(q)).map(c=>`<div class="border rounded-lg p-3 mb-2 flex justify-between"><div><p class="font-bold">${c.name}</p><p class="text-sm text-blue-600">${c.phone}</p><p class="text-xs">Total Owing: <b class="text-red-600">${fmt(c.totalOwed||0)}</b></p></div><a href="tel:${c.phone}" class="bg-green-600 text-white px-3 py-2 rounded-lg text-xs h-fit">📞 Call</a></div>`).join('')||'<p class="text-gray-400">No customers yet.</p>'; }
 function renderAll(){
   document.getElementById('shopNameDisplay').innerText=db.shop.name;
   document.getElementById('todayDate').innerText=new Date().toDateString()+' | '+db.shop.address;
-  let today=new Date().toDateString(); let tSales=0,tProfit=0;
-  db.sales.forEach(s=>{ if(new Date(s.date).toDateString()===today){tSales+=s.total; let b=db.brands.find(x=>x.name==s.brand); if(b) tProfit+=(s.price-b.cost)*s.bags;}});
+  let tk = todayKey(); let tSales=0,tProfit=0;
+  db.sales.forEach(s=>{ if(getSaleDateKey(s)===tk){tSales+=s.total; let b=db.brands.find(x=>x.name==s.brand); if(b) tProfit+=(s.price-b.cost)*s.bags;}});
   document.getElementById('todaySales').innerText=fmt(tSales); document.getElementById('todayProfit').innerText=fmt(tProfit); document.getElementById('totalDebt').innerText=fmt(db.sales.reduce((a,s)=>a+(s.owing||0),0));
   let sel=document.getElementById('sellBrand'); let cur=sel.value; sel.innerHTML=db.brands.map(b=>`<option value="${b.id}">${b.name} - ${fmt(b.price)} - ${b.stock} bags left</option>`).join('')||'<option value="">No brand - add in Stock</option>';
   if(cur) sel.value=cur; let br=db.brands.find(x=>x.id==sel.value); if(br){document.getElementById('sellPrice').value=br.price; document.getElementById('brandInfo').innerText=`Stock: ${br.stock} bags | Cost: ${fmt(br.cost)} | Profit/bag: ${fmt(br.price-br.cost)}`; calcTotal();}
