@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cement Sales App</title>
+<meta name="theme-color" content="#166534">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 pb-24">
+<div class="max-w-md mx-auto bg-white min-h-screen shadow">
+  <div class="bg-green-800 text-white p-4 sticky top-0 z-10">
+    <div class="flex justify-between items-center">
+      <div>
+        <h1 id="shopNameDisplay" class="font-bold text-xl">My Cement Shop</h1>
+        <p id="todayDate" class="text-xs opacity-80"></p>
+      </div>
+      <div class="flex gap-1">
+        <button onclick="openSettings()" class="bg-white text-green-800 px-2 py-1 rounded-full text-xs font-bold">⚙️</button>
+        <button onclick="shareDailyReport()" class="bg-white text-green-800 px-2 py-1 rounded-full text-xs font-bold">📤 Report</button>
+      </div>
+    </div>
+    <div id="installBanner" class="hidden bg-yellow-400 text-black text-xs font-bold p-2 rounded-lg mt-3 text-center cursor-pointer" onclick="installApp()">📲 Tap to Install App on Phone / Desktop</div>
+    <div class="grid grid-cols-3 gap-2 mt-4 text-center">
+      <div class="bg-green-700 rounded-lg p-2"><p class="text-[11px] opacity-80">Today Sales</p><p id="todaySales" class="font-bold">₦0</p></div>
+      <div class="bg-green-700 rounded-lg p-2"><p class="text-[11px] opacity-80">Today Profit</p><p id="todayProfit" class="font-bold">₦0</p></div>
+      <div class="bg-yellow-500 text-black rounded-lg p-2"><p class="text-[11px]">Owed To You</p><p id="totalDebt" class="font-bold">₦0</p></div>
+    </div>
+  </div>
+  <div class="flex bg-white border-b sticky top-[132px] z-10 overflow-x-auto">
+    <button onclick="showTab('sell')" id="tab-sell" class="flex-1 py-3 font-bold text-green-800 border-b-2 border-green-800 whitespace-nowrap px-2">Sell</button>
+    <button onclick="showTab('stock')" id="tab-stock" class="flex-1 py-3 text-gray-500 whitespace-nowrap px-2">Stock</button>
+    <button onclick="showTab('customers')" id="tab-customers" class="flex-1 py-3 text-gray-500 whitespace-nowrap px-2">Customers</button>
+    <button onclick="showTab('history')" id="tab-history" class="flex-1 py-3 text-gray-500 whitespace-nowrap px-2">History</button>
+    <button onclick="showTab('photos')" id="tab-photos" class="flex-1 py-3 text-gray-500 whitespace-nowrap px-2">Photos</button>
+  </div>
+  <div id="page-sell" class="p-4">
+    <label class="text-xs font-bold text-gray-500">SELECT BRAND</label>
+    <select id="sellBrand" class="w-full border p-3 rounded-lg mt-1 mb-3"></select>
+    <div id="brandInfo" class="text-xs text-gray-600 mb-3"></div>
+    <label class="text-xs font-bold text-gray-500">CUSTOMER</label>
+    <input id="custName" placeholder="Customer Name e.g. Alhaji Musa" class="w-full border p-3 rounded-lg mt-1 mb-2">
+    <input id="custPhone" placeholder="Customer Phone e.g. 0803..." type="tel" class="w-full border p-3 rounded-lg mb-2">
+    <select id="existingCust" onchange="fillCust()" class="w-full border p-3 rounded-lg mb-3 bg-yellow-50"><option value="">-- Or select old customer --</option></select>
+    <div class="grid grid-cols-2 gap-3">
+      <div><label class="text-xs font-bold">Bags</label><input id="bags" type="number" value="10" class="w-full border p-3 rounded-lg mt-1" oninput="calcTotal()"></div>
+      <div><label class="text-xs font-bold">Price / Bag (₦)</label><input id="sellPrice" type="number" class="w-full border p-3 rounded-lg mt-1" oninput="calcTotal()"></div>
+    </div>
+    <div class="grid grid-cols-2 gap-3 mt-3">
+      <div><label class="text-xs font-bold">Delivery Fee (₦)</label><input id="delivery" type="number" value="0" class="w-full border p-3 rounded-lg mt-1" oninput="calcTotal()"></div>
+      <div><label class="text-xs font-bold">Payment</label><select id="payment" class="w-full border p-3 rounded-lg mt-1" onchange="calcTotal()"><option>Cash</option><option>Transfer</option><option>Credit (Owing)</option><option>Part Payment</option></select></div>
+    </div>
+    <div id="partPayBox" class="hidden mt-3"><label class="text-xs font-bold">Amount Paid Now (₦)</label><input id="amountPaid" type="number" value="0" class="w-full border p-3 rounded-lg mt-1"></div>
+    <input id="siteLoc" placeholder="Delivery Site / Area e.g. Bodija, Ibadan (optional)" class="w-full border p-3 rounded-lg mt-3">
+    <div class="bg-green-50 p-4 rounded-lg mt-4 flex justify-between"><span class="font-bold">TOTAL</span><span id="totalAmt" class="font-bold text-xl text-green-800">₦0</span></div>
+    <button onclick="completeSale()" class="w-full bg-green-800 text-white py-4 rounded-lg font-bold mt-3">✅ COMPLETE SALE</button>
+    <button onclick="shareReceipt()" class="w-full bg-green-500 text-white py-3 rounded-lg font-bold mt-2">Share Receipt on WhatsApp</button>
+  </div>
+  <div id="page-stock" class="p-4 hidden">
+    <h2 class="font-bold mb-2">Add New Brand</h2>
+    <input id="newBrand" placeholder="Brand e.g. Dangote 50kg" class="w-full border p-3 rounded-lg mb-2">
+    <div class="grid grid-cols-3 gap-2">
+      <input id="newPrice" type="number" placeholder="Sell ₦" class="border p-3 rounded-lg">
+      <input id="newCost" type="number" placeholder="Cost ₦" class="border p-3 rounded-lg">
+      <input id="newStock" type="number" placeholder="Stock bags" class="border p-3 rounded-lg">
+    </div>
+    <button onclick="addBrand()" class="w-full bg-black text-white py-3 rounded-lg font-bold mt-2">+ Add Brand</button>
+    <h2 class="font-bold mt-6 mb-2">Your Stock</h2>
+    <div id="stockList"></div>
+  </div>
+  <div id="page-customers" class="p-4 hidden">
+    <input id="searchCust" oninput="renderCustomers()" placeholder="Search name or phone..." class="w-full border p-3 rounded-lg mb-3">
+    <div id="custList"></div>
+  </div>
+  <div id="page-history" class="p-4 hidden">
+    <div class="flex gap-2 mb-3 flex-wrap">
+      <button onclick="filterHist('all')" class="bg-black text-white px-3 py-1 rounded-full text-xs">All</button>
+      <button onclick="filterHist('debt')" class="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs">Owing Only</button>
+      <button onclick="exportData()" class="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs">Export Backup</button>
+    </div>
+    <div class="bg-gray-50 p-3 rounded-lg mb-3">
+      <p class="font-bold text-sm mb-2">📤 Share Reports</p>
+      <div class="flex gap-2 flex-wrap">
+        <button onclick="shareDailyReport()" class="bg-green-600 text-white px-3 py-2 rounded-full text-xs font-bold">Daily Report</button>
+        <button onclick="shareWeeklyReport()" class="bg-blue-600 text-white px-3 py-2 rounded-full text-xs font-bold">Weekly Report</button>
+        <button onclick="shareMonthlyReport()" class="bg-purple-600 text-white px-3 py-2 rounded-full text-xs font-bold">Monthly Report</button>
+      </div>
+    </div>
+    <div id="salesList"></div>
+  </div>
+  <div id="page-photos" class="p-4 hidden">
+    <h2 class="font-bold mb-1">Daily Stock Photos</h2>
+    <p class="text-xs text-gray-500 mb-3">Proof of opening & closing stock. Saved on this phone.</p>
+    <div class="bg-blue-50 p-3 rounded-lg mb-3">
+      <p class="text-xs font-bold">TODAY: <span id="photoDate"></span></p>
+      <div class="grid grid-cols-2 gap-2 mt-2">
+        <div><p class="text-xs font-bold">🌅 OPENING</p><img id="openPreview" class="w-full h-28 object-cover rounded-lg bg-gray-200 mt-1"><label class="block bg-blue-700 text-white text-center py-2 rounded-lg text-xs font-bold mt-1 cursor-pointer">📷 Opening Photo<input type="file" accept="image/*" capture="environment" class="hidden" onchange="savePhoto('open', this)"></label><p id="openTime" class="text-[10px] text-gray-500"></p></div>
+        <div><p class="text-xs font-bold">🌙 CLOSING</p><img id="closePreview" class="w-full h-28 object-cover rounded-lg bg-gray-200 mt-1"><label class="block bg-black text-white text-center py-2 rounded-lg text-xs font-bold mt-1 cursor-pointer">📷 Closing Photo<input type="file" accept="image/*" capture="environment" class="hidden" onchange="savePhoto('close', this)"></label><p id="closeTime" class="text-[10px] text-gray-500"></p></div>
+      </div>
+      <input id="photoNote" placeholder="Note e.g. 200 bags morning, 150 evening" class="w-full border p-2 rounded-lg mt-2 text-sm">
+      <button onclick="savePhotoNote()" class="w-full bg-green-800 text-white py-2 rounded-lg text-sm font-bold mt-2">Save Note</button>
+    </div>
+    <h3 class="font-bold text-sm mb-2">Previous Days</h3>
+    <div id="photoHistory"></div>
+  </div>
+</div>
+<div id="settingsModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-20">
+  <div class="bg-white rounded-xl p-5 w-full max-w-sm">
+    <h2 class="font-bold text-lg">Shop Settings</h2>
+    <label class="text-xs">Shop Name</label><input id="shopNameInput" class="w-full border p-3 rounded-lg mt-1 mb-2">
+    <label class="text-xs">Shop Phone / WhatsApp</label><input id="shopPhoneInput" class="w-full border p-3 rounded-lg mt-1 mb-2">
+    <label class="text-xs">Shop Address</label><input id="shopAddrInput" class="w-full border p-3 rounded-lg mt-1 mb-3">
+    <button onclick="saveSettings()" class="w-full bg-green-800 text-white py-3 rounded-lg font-bold">Save</button>
+    <button onclick="closeSettings()" class="w-full py-2 mt-2 text-gray-500">Close</button>
+  </div>
+</div>
+<script>
+// PWA Install
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt', (e)=>{ e.preventDefault(); deferredPrompt=e; document.getElementById('installBanner').classList.remove('hidden'); });
+function installApp(){ if(deferredPrompt){ deferredPrompt.prompt(); deferredPrompt.userChoice.then(()=>{ deferredPrompt=null; document.getElementById('installBanner').classList.add('hidden'); }); } else { alert('On iPhone: Share > Add to Home Screen\nOn Android Chrome: Menu (3 dots) > Add to Home Screen / Install App\nOn Desktop Chrome: Click Install icon in address bar'); } }
+if('serviceWorker' in navigator){ window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }); }
+
+let db = JSON.parse(localStorage.getItem('cementDB')||'{"shop":{"name":"My Cement Shop","phone":"","address":""},"brands":[],"customers":[],"sales":[]}');
+let photoDB = JSON.parse(localStorage.getItem('cementPhotos')||'{}');
+function save(){localStorage.setItem('cementDB',JSON.stringify(db)); renderAll();}
+function fmt(n){return '₦'+Number(n||0).toLocaleString();}
+function showTab(t){['sell','stock','customers','history','photos'].forEach(x=>{document.getElementById('page-'+x).classList.toggle('hidden',x!==t); document.getElementById('tab-'+x).className='flex-1 py-3 whitespace-nowrap px-2 '+(x===t?'font-bold text-green-800 border-b-2 border-green-800':'text-gray-500');}); renderAll();}
+function openSettings(){document.getElementById('settingsModal').classList.remove('hidden'); document.getElementById('shopNameInput').value=db.shop.name; document.getElementById('shopPhoneInput').value=db.shop.phone; document.getElementById('shopAddrInput').value=db.shop.address;}
+function closeSettings(){document.getElementById('settingsModal').classList.add('hidden');}
+function saveSettings(){db.shop={name:document.getElementById('shopNameInput').value||'My Cement Shop',phone:document.getElementById('shopPhoneInput').value,address:document.getElementById('shopAddrInput').value}; save(); closeSettings();}
+function addBrand(){let n=document.getElementById('newBrand').value.trim(); if(!n) return alert('Enter brand name'); db.brands.push({id:Date.now(),name:n,price:+document.getElementById('newPrice').value||0,cost:+document.getElementById('newCost').value||0,stock:+document.getElementById('newStock').value||0}); document.getElementById('newBrand').value=''; save(); alert('Brand added');}
+function addStock(id,amt){let b=db.brands.find(x=>x.id==id); b.stock+=amt; save();}
+function editPrice(id){let b=db.brands.find(x=>x.id==id); let p=prompt('New selling price for '+b.name, b.price); if(p!==null){b.price=+p; save();}}
+function deleteBrand(id){if(confirm('Delete this brand?')){db.brands=db.brands.filter(x=>x.id!=id); save();}}
+function fillCust(){let c=db.customers.find(x=>x.phone==document.getElementById('existingCust').value); if(c){document.getElementById('custName').value=c.name; document.getElementById('custPhone').value=c.phone;}}
+function calcTotal(){let bags=+document.getElementById('bags').value||0, price=+document.getElementById('sellPrice').value||0, del=+document.getElementById('delivery').value||0; let total=bags*price+del; document.getElementById('totalAmt').innerText=fmt(total); document.getElementById('partPayBox').classList.toggle('hidden',document.getElementById('payment').value!=='Part Payment'); return total;}
+function completeSale(){
+  let brand=db.brands.find(x=>x.id==document.getElementById('sellBrand').value);
+  if(!brand) return alert('Add a brand first in Stock tab');
+  let name=document.getElementById('custName').value.trim()||'Walk-in Customer';
+  let phone=document.getElementById('custPhone').value.trim();
+  let bags=+document.getElementById('bags').value||0; if(bags<=0) return alert('Enter bags');
+  let price=+document.getElementById('sellPrice').value||brand.price;
+  let del=+document.getElementById('delivery').value||0; let total=bags*price+del;
+  let pay=document.getElementById('payment').value;
+  let paid = pay==='Credit (Owing)'?0 : pay==='Part Payment'? (+document.getElementById('amountPaid').value||0) : total;
+  let owing=total-paid;
+  if(phone){ let ex=db.customers.find(x=>x.phone==phone); if(ex){ex.name=name;} else db.customers.push({name,phone,totalOwed:0}); }
+  if(owing>0 && phone){ let c=db.customers.find(x=>x.phone==phone); if(c) c.totalOwed=(c.totalOwed||0)+owing; }
+  brand.stock-=bags;
+  let sale={id:Date.now(),date:new Date().toLocaleString(),brand:brand.name,bags,price,delivery:del,total,paid,owing,payment:pay,customer:name,phone,site:document.getElementById('siteLoc').value};
+  db.sales.unshift(sale); save();
+  alert('Sale saved! '+name+' - '+bags+' bags - '+fmt(total)+(owing>0?' - Owing: '+fmt(owing):''));
+  document.getElementById('custName').value=''; document.getElementById('custPhone').value='';
+}
+function markPaid(id){let s=db.sales.find(x=>x.id==id); let amt=+prompt('How much did they pay now?', s.owing); if(!amt) return; s.paid+=amt; s.owing-=amt; if(s.owing<=0) s.payment='Paid'; let c=db.customers.find(x=>x.phone==s.phone); if(c) c.totalOwed=Math.max(0,(c.totalOwed||0)-amt); save();}
+function shareReceipt(){let s=db.sales[0]; if(!s) return alert('No sale yet'); let txt=`${db.shop.name}\n${db.shop.phone}\n--- RECEIPT ---\nCustomer: ${s.customer} (${s.phone})\n${s.brand} - ${s.bags} bags @ ${fmt(s.price)}\nDelivery: ${fmt(s.delivery)}\nTOTAL: ${fmt(s.total)}\nPaid: ${fmt(s.paid)} | Owing: ${fmt(s.owing)}\nThank you!`; window.open('https://wa.me/'+(s.phone.replace(/\D/g,'')||'')+'?text='+encodeURIComponent(txt));}
+function exportData(){let blob=new Blob([JSON.stringify({db,photoDB},null,2)],{type:'application/json'}); let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='cement-backup.json'; a.click();}
+let histFilter='all';
+function filterHist(f){histFilter=f; renderAll();}
+// PHOTOS
+function todayKey(){ return new Date().toISOString().slice(0,10); }
+function savePhoto(type, input){
+  let file = input.files[0]; if(!file) return;
+  let reader = new FileReader();
+  reader.onload = function(e){
+    let img = new Image();
+    img.onload = function(){
+      let canvas = document.createElement('canvas'); let max = 800; let w = img.width, h = img.height;
+      if(w > max){ h = h * max / w; w = max; }
+      canvas.width = w; canvas.height = h; canvas.getContext('2d').drawImage(img,0,0,w,h);
+      let compressed = canvas.toDataURL('image/jpeg', 0.7);
+      if(!photoDB[todayKey()]) photoDB[todayKey()] = {};
+      photoDB[todayKey()][type] = compressed; photoDB[todayKey()][type+'Time'] = new Date().toLocaleString();
+      localStorage.setItem('cementPhotos', JSON.stringify(photoDB)); renderPhotos(); alert(type=='open' ? 'Opening photo saved!' : 'Closing photo saved!');
+    }; img.src = e.target.result;
+  }; reader.readAsDataURL(file);
+}
+function savePhotoNote(){ if(!photoDB[todayKey()]) photoDB[todayKey()] = {}; photoDB[todayKey()].note = document.getElementById('photoNote').value; localStorage.setItem('cementPhotos', JSON.stringify(photoDB)); renderPhotos(); alert('Note saved'); }
+function renderPhotos(){
+  let t = photoDB[todayKey()] || {};
+  document.getElementById('photoDate').innerText = new Date().toDateString();
+  if(t.open){ document.getElementById('openPreview').src = t.open; document.getElementById('openTime').innerText = t.openTime; }
+  if(t.close){ document.getElementById('closePreview').src = t.close; document.getElementById('closeTime').innerText = t.closeTime; }
+  if(t.note) document.getElementById('photoNote').value = t.note;
+  let hist = Object.keys(photoDB).sort().reverse().filter(k=>k!==todayKey());
+  document.getElementById('photoHistory').innerHTML = hist.map(k=>`<div class="border rounded-lg p-2 mb-2"><p class="font-bold text-sm">${k} - ${photoDB[k].note||''}</p><div class="grid grid-cols-2 gap-2 mt-1"><div><p class="text-[10px]">OPENING ${photoDB[k].openTime||''}</p>${photoDB[k].open?`<img src="${photoDB[k].open}" class="w-full h-24 object-cover rounded">`:'<p class="text-xs text-gray-400">No photo</p>'}</div><div><p class="text-[10px]">CLOSING ${photoDB[k].closeTime||''}</p>${photoDB[k].close?`<img src="${photoDB[k].close}" class="w-full h-24 object-cover rounded">`:'<p class="text-xs text-gray-400">No photo</p>'}</div></div></div>`).join('') || '<p class="text-gray-400 text-sm">No previous days yet</p>';
+}
+// REPORTS
+function shareDailyReport(){
+  let today = new Date().toDateString();
+  let todays = db.sales.filter(s => new Date(s.date).toDateString() === today);
+  let report = buildReport(todays, 'DAILY REPORT', today);
+  shareReportText(report);
+}
+function buildReport(salesList, title, periodText){
+  let totalSales = salesList.reduce((a,s)=>a+s.total,0);
+  let totalPaid = salesList.reduce((a,s)=>a+s.paid,0);
+  let totalBags = salesList.reduce((a,s)=>a+s.bags,0);
+  let profit = 0; salesList.forEach(s=>{ let b=db.brands.find(x=>x.name==s.brand); if(b) profit+=(s.price-b.cost)*s.bags; });
+  let cash = salesList.filter(s=>s.payment==='Cash').reduce((a,s)=>a+s.total,0);
+  let transfer = salesList.filter(s=>s.payment==='Transfer').reduce((a,s)=>a+s.total,0);
+  let credit = salesList.filter(s=>s.payment==='Credit (Owing)'||s.payment==='Part Payment').reduce((a,s)=>a+s.total,0);
+  let byCust = {}; salesList.forEach(s=>{ byCust[s.customer] = (byCust[s.customer]||0)+s.total; });
+  let topCust = Object.entries(byCust).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([n,amt])=>`• ${n} - ${fmt(amt)}`).join('\n') || 'No sales';
+  let byBrand = {}; salesList.forEach(s=>{ byBrand[s.brand] = (byBrand[s.brand]||0)+s.bags; });
+  let topBrand = Object.entries(byBrand).map(([n,bags])=>`• ${n}: ${bags} bags`).join('\n') || 'No sales';
+  let debtors = db.sales.filter(s=>s.owing>0);
+  let debtorText = debtors.length ? debtors.map(s=>`• ${s.customer} (${s.phone||'-'}) - Owes ${fmt(s.owing)}`).join('\n') : 'No one is owing.';
+  let stockText = db.brands.length ? db.brands.map(b=>`• ${b.name}: ${b.stock} bags left`).join('\n') : 'No stock';
+  return `*${db.shop.name} - ${title}*\n${periodText}\n----------------------\nBags Sold: ${totalBags} bags\nTotal Sales: ${fmt(totalSales)}\nTotal Collected: ${fmt(totalPaid)}\nProfit: ${fmt(profit)}\n\nCash: ${fmt(cash)} | Transfer: ${fmt(transfer)} | Credit: ${fmt(credit)}\n\n*TOP CUSTOMERS:*\n${topCust}\n\n*TOP BRANDS:*\n${topBrand}\n\n*TOTAL OWING (All Time):*\n${fmt(db.sales.reduce((a,s)=>a+(s.owing||0),0))}\n${debtorText}\n\n*CURRENT STOCK:*\n${stockText}\n\nThank you!`;
+}
+function shareReportText(text){ if(navigator.share){ navigator.share({title:'Cement Report', text: text}).catch(()=>{ window.open('https://wa.me/?text='+encodeURIComponent(text)); }); } else { window.open('https://wa.me/?text='+encodeURIComponent(text)); } }
+function shareWeeklyReport(){ let now = new Date(); let day = now.getDay(); let diffToMonday = day === 0 ? -6 : 1 - day; let monday = new Date(now); monday.setDate(now.getDate()+diffToMonday); monday.setHours(0,0,0,0); let weekly = db.sales.filter(s=> new Date(s.date) >= monday); shareReportText(buildReport(weekly, 'WEEKLY REPORT', `Week: ${monday.toDateString()} to ${now.toDateString()}`)); }
+function shareMonthlyReport(){ let now = new Date(); let first = new Date(now.getFullYear(), now.getMonth(), 1); let monthly = db.sales.filter(s=> new Date(s.date) >= first); shareReportText(buildReport(monthly, 'MONTHLY REPORT', `Month: ${now.toLocaleString('en', {month:'long', year:'numeric'})} (1st to ${now.toDateString()})`)); }
+function renderCustomers(){ let q=(document.getElementById('searchCust').value||'').toLowerCase(); document.getElementById('custList').innerHTML=db.customers.filter(c=>(c.name+c.phone).toLowerCase().includes(q)).map(c=>`<div class="border rounded-lg p-3 mb-2 flex justify-between"><div><p class="font-bold">${c.name}</p><p class="text-sm text-blue-600">${c.phone}</p><p class="text-xs">Total Owing: <b class="text-red-600">${fmt(c.totalOwed||0)}</b></p></div><a href="tel:${c.phone}" class="bg-green-600 text-white px-3 py-2 rounded-lg text-xs h-fit">📞 Call</a></div>`).join('')||'<p class="text-gray-400">No customers yet.</p>'; }
+function renderAll(){
+  document.getElementById('shopNameDisplay').innerText=db.shop.name;
+  document.getElementById('todayDate').innerText=new Date().toDateString()+' | '+db.shop.address;
+  let today=new Date().toDateString(); let tSales=0,tProfit=0;
+  db.sales.forEach(s=>{ if(new Date(s.date).toDateString()===today){tSales+=s.total; let b=db.brands.find(x=>x.name==s.brand); if(b) tProfit+=(s.price-b.cost)*s.bags;}});
+  document.getElementById('todaySales').innerText=fmt(tSales); document.getElementById('todayProfit').innerText=fmt(tProfit); document.getElementById('totalDebt').innerText=fmt(db.sales.reduce((a,s)=>a+(s.owing||0),0));
+  let sel=document.getElementById('sellBrand'); let cur=sel.value; sel.innerHTML=db.brands.map(b=>`<option value="${b.id}">${b.name} - ${fmt(b.price)} - ${b.stock} bags left</option>`).join('')||'<option value="">No brand - add in Stock</option>';
+  if(cur) sel.value=cur; let br=db.brands.find(x=>x.id==sel.value); if(br){document.getElementById('sellPrice').value=br.price; document.getElementById('brandInfo').innerText=`Stock: ${br.stock} bags | Cost: ${fmt(br.cost)} | Profit/bag: ${fmt(br.price-br.cost)}`; calcTotal();}
+  sel.onchange=()=>{let b=db.brands.find(x=>x.id==sel.value); if(b){document.getElementById('sellPrice').value=b.price; document.getElementById('brandInfo').innerText=`Stock: ${b.stock} bags | Cost: ${fmt(b.cost)} | Profit/bag: ${fmt(b.price-b.cost)}`; calcTotal();}};
+  document.getElementById('existingCust').innerHTML='<option value="">-- Or select old customer --</option>'+db.customers.map(c=>`<option value="${c.phone}">${c.name} - ${c.phone}</option>`).join('');
+  document.getElementById('stockList').innerHTML=db.brands.map(b=>`<div class="border rounded-lg p-3 mb-2 flex justify-between"><div><p class="font-bold">${b.name}</p><p class="text-xs">Sell ${fmt(b.price)} | Cost ${fmt(b.cost)} | Stock <b>${b.stock} bags</b></p>${b.stock<20?'<p class="text-red-600 text-xs font-bold">⚠️ LOW STOCK</p>':''}</div><div class="flex flex-col gap-1"><button onclick="addStock(${b.id},50)" class="bg-green-100 px-2 py-1 rounded text-xs">+50 bags</button><button onclick="editPrice(${b.id})" class="bg-yellow-100 px-2 py-1 rounded text-xs">Edit Price</button><button onclick="deleteBrand(${b.id})" class="text-red-500 text-xs">Delete</button></div></div>`).join('')||'<p class="text-gray-400">No brands yet.</p>';
+  renderCustomers();
+  let list=db.sales.filter(s=>histFilter==='debt'?s.owing>0:true);
+  document.getElementById('salesList').innerHTML=list.map(s=>`<div class="border rounded-lg p-3 mb-2"><div class="flex justify-between"><b>${s.customer}</b><span class="text-xs">${s.date}</span></div><p class="text-sm">${s.brand} - ${s.bags} bags @ ${fmt(s.price)}</p><p class="text-sm">Phone: ${s.phone||'-'} | Site: ${s.site||'-'}</p><p class="text-sm">Total: <b>${fmt(s.total)}</b> | Paid: ${fmt(s.paid)} | Owing: <b class="text-red-600">${fmt(s.owing)}</b></p>${s.owing>0?`<button onclick="markPaid(${s.id})" class="bg-green-700 text-white px-3 py-1 rounded mt-1 text-xs">Mark Payment Received</button>`:''}</div>`).join('')||'<p class="text-gray-400">No sales yet.</p>';
+  renderPhotos();
+}
+if(!localStorage.getItem('cementDB')){ setTimeout(()=>openSettings(),500); }
+renderAll();
+</script>
+</body>
+</html>
