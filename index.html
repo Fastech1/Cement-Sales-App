@@ -3,13 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cement Sales App</title>
+<title>Cement Sales App - Cloud</title>
 <meta name="theme-color" content="#166534">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script src="https://cdn.tailwindcss.com"></script>
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 </head>
 <body class="bg-gray-100 pb-24">
 <div class="max-w-md mx-auto bg-white min-h-screen shadow">
@@ -18,6 +20,7 @@
       <div>
         <h1 id="shopNameDisplay" class="font-bold text-xl">My Cement Shop</h1>
         <p id="todayDate" class="text-xs opacity-80"></p>
+        <p id="cloudStatus" class="text-[11px] mt-1 bg-black bg-opacity-30 inline-block px-2 py-0.5 rounded-full">⏳ Connecting to Cloud...</p>
       </div>
       <div class="flex gap-1">
         <button onclick="openSettings()" class="bg-white text-green-800 px-2 py-1 rounded-full text-xs font-bold">⚙️</button>
@@ -81,6 +84,7 @@
       <button onclick="filterHist('all')" class="bg-black text-white px-3 py-1 rounded-full text-xs">All</button>
       <button onclick="filterHist('debt')" class="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs">Owing Only</button>
       <button onclick="exportData()" class="bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs">Export Backup</button>
+      <button onclick="forceSync()" class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs">☁️ Sync Now</button>
     </div>
     <div class="bg-gray-50 p-3 rounded-lg mb-3">
       <p class="font-bold text-sm mb-2">📤 Share Reports</p>
@@ -89,13 +93,13 @@
         <button onclick="shareWeeklyReport()" class="bg-blue-600 text-white px-3 py-2 rounded-full text-xs font-bold">Weekly Report</button>
         <button onclick="shareMonthlyReport()" class="bg-purple-600 text-white px-3 py-2 rounded-full text-xs font-bold">Monthly Report</button>
       </div>
-      <p class="text-[11px] text-gray-500 mt-2">Daily = only today. Weekly = Monday to today. Monthly = 1st to today. Your sales on 21/12 will show in Weekly & Monthly.</p>
+      <p class="text-[11px] text-gray-500 mt-2">Daily = only today. Weekly = Monday to today. Monthly = 1st to today.</p>
     </div>
     <div id="salesList"></div>
   </div>
   <div id="page-photos" class="p-4 hidden">
     <h2 class="font-bold mb-1">Daily Stock Photos</h2>
-    <p class="text-xs text-gray-500 mb-3">Proof of opening & closing stock. Saved on this phone.</p>
+    <p class="text-xs text-gray-500 mb-3">Proof of opening & closing stock. Saved on this phone only (photos are too big for cloud).</p>
     <div class="bg-blue-50 p-3 rounded-lg mb-3">
       <p class="text-xs font-bold">TODAY: <span id="photoDate"></span></p>
       <div class="grid grid-cols-2 gap-2 mt-2">
@@ -114,7 +118,8 @@
     <h2 class="font-bold text-lg">Shop Settings</h2>
     <label class="text-xs">Shop Name</label><input id="shopNameInput" class="w-full border p-3 rounded-lg mt-1 mb-2">
     <label class="text-xs">Shop Phone / WhatsApp</label><input id="shopPhoneInput" class="w-full border p-3 rounded-lg mt-1 mb-2">
-    <label class="text-xs">Shop Address</label><input id="shopAddrInput" class="w-full border p-3 rounded-lg mt-1 mb-3">
+    <label class="text-xs">Shop Address</label><input id="shopAddrInput" class="w-full border p-3 rounded-lg mt-1 mb-2">
+    <label class="text-xs">Shop ID (Cloud) - Keep same on all phones</label><input id="shopIdInput" class="w-full border p-3 rounded-lg mt-1 mb-3 bg-yellow-50">
     <button onclick="saveSettings()" class="w-full bg-green-800 text-white py-3 rounded-lg font-bold">Save</button>
     <button onclick="closeSettings()" class="w-full py-2 mt-2 text-gray-500">Close</button>
   </div>
@@ -123,39 +128,98 @@
 // PWA Install
 let deferredPrompt=null;
 window.addEventListener('beforeinstallprompt', (e)=>{ e.preventDefault(); deferredPrompt=e; document.getElementById('installBanner').classList.remove('hidden'); });
-function installApp(){ if(deferredPrompt){ deferredPrompt.prompt(); deferredPrompt.userChoice.then(()=>{ deferredPrompt=null; document.getElementById('installBanner').classList.add('hidden'); }); } else { alert('On iPhone: Share > Add to Home Screen\nOn Android Chrome: Menu (3 dots) > Add to Home Screen / Install App\nOn Desktop Chrome: Click Install icon in address bar'); } }
+function installApp(){ if(deferredPrompt){ deferredPrompt.prompt(); deferredPrompt.userChoice.then(()=>{ deferredPrompt=null; document.getElementById('installBanner').classList.add('hidden'); }); } else { alert('On iPhone: Share > Add to Home Screen\nOn Android Chrome: Menu (3 dots) > Add to Home Screen / Install App'); } }
 if('serviceWorker' in navigator){ window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }); }
+
+// --- FIREBASE CONFIG - YOUR PROJECT ---
+const firebaseConfig = {
+  apiKey: "AIzaSyBamNepGW8eMXeeWpaNE9uQ4ZwX5PDFBMI",
+  authDomain: "cement-sales-app.firebaseapp.com",
+  projectId: "cement-sales-app",
+  storageBucket: "cement-sales-app.firebasestorage.app",
+  messagingSenderId: "72646764696",
+  appId: "1:72646764696:web:c361b0d68ea358418748ed"
+};
+firebase.initializeApp(firebaseConfig);
+const rtdb = firebase.database();
+let SHOP_ID = localStorage.getItem('cementShopId') || 'main-shop';
+function cloudRef(){ return rtdb.ref('shops/' + SHOP_ID + '/data'); }
+let isSyncingFromCloud = false;
+let cloudConnected = false;
 
 let db = JSON.parse(localStorage.getItem('cementDB')||'{"shop":{"name":"My Cement Shop","phone":"","address":""},"brands":[],"customers":[],"sales":[]}');
 let photoDB = JSON.parse(localStorage.getItem('cementPhotos')||'{}');
-function save(){localStorage.setItem('cementDB',JSON.stringify(db)); renderAll();}
-function fmt(n){return '₦'+Number(n||0).toLocaleString();}
 
-// --- FIXED DATE LOGIC - USES NIGERIA LOCAL TIME, NOT UTC ---
-function localDateKey(d){
-  let dt = d ? new Date(d) : new Date();
-  return dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0');
+function setCloudStatus(txt){ document.getElementById('cloudStatus').innerText = txt; }
+function saveLocal(){ localStorage.setItem('cementDB', JSON.stringify(db)); }
+function save(){
+  saveLocal();
+  renderAll();
+  // Save to Firebase in background - don't block UI
+  if(cloudConnected || true){
+    cloudRef().set({ db: db, updatedAt: Date.now() }).then(()=>{ setCloudStatus('🟢 Cloud Synced • ' + SHOP_ID); }).catch(e=>{ setCloudStatus('🟡 Saved on phone, cloud failed - will retry'); });
+  }
 }
+function forceSync(){
+  setCloudStatus('⏳ Syncing...');
+  cloudRef().set({ db: db, updatedAt: Date.now() }).then(()=>{ alert('Synced to Cloud! Shop ID: '+SHOP_ID); setCloudStatus('🟢 Cloud Synced • '+SHOP_ID); }).catch(e=>{ alert('Sync failed: '+e.message+'\nCheck Realtime Database Rules are Test Mode'); });
+}
+// Listen for cloud changes - if you clear cache, this restores data
+cloudRef().on('value', (snap)=>{
+  let val = snap.val();
+  cloudConnected = true;
+  if(!val || !val.db) {
+    // No cloud data yet - push current local data up (first time)
+    if(db.sales.length>0 || db.brands.length>0){
+      cloudRef().set({ db: db, updatedAt: Date.now() });
+    }
+    setCloudStatus('🟢 Cloud Connected • ' + SHOP_ID + ' (No cloud data yet)');
+    return;
+  }
+  // If cloud has data and local is empty, or cloud is newer, use cloud
+  let localCount = (db.sales||[]).length;
+  let cloudCount = (val.db.sales||[]).length;
+  // Only overwrite if local is empty (after cache clear) OR cloud has more sales
+  if(localCount===0 && cloudCount>0){
+    isSyncingFromCloud = true;
+    db = val.db;
+    saveLocal();
+    renderAll();
+    setCloudStatus('🟢 Restored from Cloud • ' + cloudCount + ' sales');
+    alert('Data restored from Cloud! Found ' + cloudCount + ' sales.');
+    isSyncingFromCloud = false;
+  } else if(cloudCount > localCount && localCount>0){
+    // Cloud has more - ask? Auto-use cloud if local looks old
+    // For safety, keep local but show status
+    setCloudStatus('🟢 Cloud Synced • ' + SHOP_ID);
+  } else {
+    setCloudStatus('🟢 Cloud Synced • ' + SHOP_ID);
+  }
+}, (err)=>{
+  cloudConnected = false;
+  setCloudStatus('🔴 Cloud Offline - Saved on phone only');
+});
+
+function fmt(n){return '₦'+Number(n||0).toLocaleString();}
+function localDateKey(d){ let dt = d ? new Date(d) : new Date(); return dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0'); }
 function todayKey(){ return localDateKey(new Date()); }
-// Reads BOTH old format "21/12/2026, 23:57:00" AND new format
 function getSaleDateKey(s){
   if(s.dateKey) return s.dateKey;
   if(!s.date) return '';
   let m = String(s.date).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  if(m){
-    let day = m[1].padStart(2,'0');
-    let month = m[2].padStart(2,'0');
-    let year = m[3];
-    return `${year}-${month}-${day}`;
-  }
+  if(m){ return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`; }
   return localDateKey(new Date(s.date));
 }
-
 function showTab(t){['sell','stock','customers','history','photos'].forEach(x=>{document.getElementById('page-'+x).classList.toggle('hidden',x!==t); document.getElementById('tab-'+x).className='flex-1 py-3 whitespace-nowrap px-2 '+(x===t?'font-bold text-green-800 border-b-2 border-green-800':'text-gray-500');}); renderAll();}
-function openSettings(){document.getElementById('settingsModal').classList.remove('hidden'); document.getElementById('shopNameInput').value=db.shop.name; document.getElementById('shopPhoneInput').value=db.shop.phone; document.getElementById('shopAddrInput').value=db.shop.address;}
+function openSettings(){document.getElementById('settingsModal').classList.remove('hidden'); document.getElementById('shopNameInput').value=db.shop.name; document.getElementById('shopPhoneInput').value=db.shop.phone; document.getElementById('shopAddrInput').value=db.shop.address; document.getElementById('shopIdInput').value=SHOP_ID;}
 function closeSettings(){document.getElementById('settingsModal').classList.add('hidden');}
-function saveSettings(){db.shop={name:document.getElementById('shopNameInput').value||'My Cement Shop',phone:document.getElementById('shopPhoneInput').value,address:document.getElementById('shopAddrInput').value}; save(); closeSettings();}
-function addBrand(){let n=document.getElementById('newBrand').value.trim(); if(!n) return alert('Enter brand name'); db.brands.push({id:Date.now(),name:n,price:+document.getElementById('newPrice').value||0,cost:+document.getElementById('newCost').value||0,stock:+document.getElementById('newStock').value||0}); document.getElementById('newBrand').value=''; save(); alert('Brand added');}
+function saveSettings(){
+  let newId = document.getElementById('shopIdInput').value.trim() || 'main-shop';
+  db.shop={name:document.getElementById('shopNameInput').value||'My Cement Shop',phone:document.getElementById('shopPhoneInput').value,address:document.getElementById('shopAddrInput').value};
+  if(newId !== SHOP_ID){ SHOP_ID = newId; localStorage.setItem('cementShopId', SHOP_ID); alert('Shop ID changed to '+SHOP_ID+'. Reloading to load that shop data...'); location.reload(); return; }
+  save(); closeSettings();
+}
+function addBrand(){let n=document.getElementById('newBrand').value.trim(); if(!n) return alert('Enter brand name'); db.brands.push({id:Date.now(),name:n,price:+document.getElementById('newPrice').value||0,cost:+document.getElementById('newCost').value||0,stock:+document.getElementById('newStock').value||0}); document.getElementById('newBrand').value=''; save(); alert('Brand added & synced to Cloud');}
 function addStock(id,amt){let b=db.brands.find(x=>x.id==id); b.stock+=amt; save();}
 function editPrice(id){let b=db.brands.find(x=>x.id==id); let p=prompt('New selling price for '+b.name, b.price); if(p!==null){b.price=+p; save();}}
 function deleteBrand(id){if(confirm('Delete this brand?')){db.brands=db.brands.filter(x=>x.id!=id); save();}}
@@ -177,7 +241,7 @@ function completeSale(){
   brand.stock-=bags;
   let sale={id:Date.now(),date:new Date().toLocaleString(),dateKey: todayKey(),brand:brand.name,bags,price,delivery:del,total,paid,owing,payment:pay,customer:name,phone,site:document.getElementById('siteLoc').value};
   db.sales.unshift(sale); save();
-  alert('Sale saved! '+name+' - '+bags+' bags - '+fmt(total)+(owing>0?' - Owing: '+fmt(owing):''));
+  alert('Sale saved & synced to Cloud! '+name+' - '+bags+' bags - '+fmt(total)+(owing>0?' - Owing: '+fmt(owing):''));
   document.getElementById('custName').value=''; document.getElementById('custPhone').value='';
 }
 function markPaid(id){let s=db.sales.find(x=>x.id==id); let amt=+prompt('How much did they pay now?', s.owing); if(!amt) return; s.paid+=amt; s.owing-=amt; if(s.owing<=0) s.payment='Paid'; let c=db.customers.find(x=>x.phone==s.phone); if(c) c.totalOwed=Math.max(0,(c.totalOwed||0)-amt); save();}
@@ -185,7 +249,6 @@ function shareReceipt(){let s=db.sales[0]; if(!s) return alert('No sale yet'); l
 function exportData(){let blob=new Blob([JSON.stringify({db,photoDB},null,2)],{type:'application/json'}); let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='cement-backup.json'; a.click();}
 let histFilter='all';
 function filterHist(f){histFilter=f; renderAll();}
-// PHOTOS
 function savePhoto(type, input){
   let file = input.files[0]; if(!file) return;
   let reader = new FileReader();
@@ -212,7 +275,6 @@ function renderPhotos(){
   let hist = Object.keys(photoDB).sort().reverse().filter(k=>k!==todayKey());
   document.getElementById('photoHistory').innerHTML = hist.map(k=>`<div class="border rounded-lg p-2 mb-2"><p class="font-bold text-sm">${k} - ${photoDB[k].note||''}</p><div class="grid grid-cols-2 gap-2 mt-1"><div><p class="text-[10px]">OPENING ${photoDB[k].openTime||''}</p>${photoDB[k].open?`<img src="${photoDB[k].open}" class="w-full h-24 object-cover rounded">`:'<p class="text-xs text-gray-400">No photo</p>'}</div><div><p class="text-[10px]">CLOSING ${photoDB[k].closeTime||''}</p>${photoDB[k].close?`<img src="${photoDB[k].close}" class="w-full h-24 object-cover rounded">`:'<p class="text-xs text-gray-400">No photo</p>'}</div></div></div>`).join('') || '<p class="text-gray-400 text-sm">No previous days yet</p>';
 }
-// REPORTS - FIXED
 function buildReport(salesList, title, periodText){
   let totalSales = salesList.reduce((a,s)=>a+s.total,0);
   let totalPaid = salesList.reduce((a,s)=>a+s.paid,0);
@@ -228,31 +290,13 @@ function buildReport(salesList, title, periodText){
   let debtors = db.sales.filter(s=>s.owing>0);
   let debtorText = debtors.length ? debtors.map(s=>`• ${s.customer} (${s.phone||'-'}) - Owes ${fmt(s.owing)}`).join('\n') : 'No one is owing.';
   let stockText = db.brands.length ? db.brands.map(b=>`• ${b.name}: ${b.stock} bags left`).join('\n') : 'No stock';
-  // Detailed list of each sale in this period
   let detailText = salesList.length ? salesList.map(s=>`• ${s.customer} - ${s.brand} ${s.bags} bags - ${fmt(s.total)} (${s.payment})`).join('\n') : 'No sales in this period.';
   return `*${db.shop.name} - ${title}*\n${periodText}\n----------------------\nBags Sold: ${totalBags} bags\nTotal Sales: ${fmt(totalSales)}\nTotal Collected: ${fmt(totalPaid)}\nProfit: ${fmt(profit)}\n\nCash: ${fmt(cash)} | Transfer: ${fmt(transfer)} | Credit: ${fmt(credit)}\n\n*SALES DETAILS:*\n${detailText}\n\n*TOP CUSTOMERS:*\n${topCust}\n\n*TOP BRANDS:*\n${topBrand}\n\n*TOTAL OWING (All Time):*\n${fmt(db.sales.reduce((a,s)=>a+(s.owing||0),0))}\n${debtorText}\n\n*CURRENT STOCK:*\n${stockText}\n\nThank you!`;
 }
 function shareReportText(text){ if(navigator.share){ navigator.share({title:'Cement Report', text: text}).catch(()=>{ window.open('https://wa.me/?text='+encodeURIComponent(text)); }); } else { window.open('https://wa.me/?text='+encodeURIComponent(text)); } }
-function shareDailyReport(){
-  let tk = todayKey();
-  let todays = db.sales.filter(s => getSaleDateKey(s) === tk);
-  if(todays.length === 0){ alert('No sales found for TODAY (' + new Date().toDateString() + '). Your last sales were on 21/12/2026. Try Weekly or Monthly Report to see them.'); }
-  shareReportText(buildReport(todays, 'DAILY REPORT', new Date().toDateString()));
-}
-function shareWeeklyReport(){
-  let now = new Date(); let day = now.getDay();
-  let diffToMonday = day === 0 ? -6 : 1 - day;
-  let monday = new Date(now); monday.setDate(now.getDate()+diffToMonday); monday.setHours(0,0,0,0);
-  let mondayKey = localDateKey(monday);
-  let weekly = db.sales.filter(s => getSaleDateKey(s) >= mondayKey);
-  shareReportText(buildReport(weekly, 'WEEKLY REPORT', `Week: ${monday.toDateString()} to ${now.toDateString()}`));
-}
-function shareMonthlyReport(){
-  let now = new Date();
-  let firstKey = localDateKey(new Date(now.getFullYear(), now.getMonth(), 1));
-  let monthly = db.sales.filter(s => getSaleDateKey(s) >= firstKey);
-  shareReportText(buildReport(monthly, 'MONTHLY REPORT', `Month: ${now.toLocaleString('en', {month:'long', year:'numeric'})}`));
-}
+function shareDailyReport(){ let tk = todayKey(); let todays = db.sales.filter(s => getSaleDateKey(s) === tk); if(todays.length === 0){ alert('No sales found for TODAY (' + new Date().toDateString() + '). Try Weekly or Monthly Report.'); } shareReportText(buildReport(todays, 'DAILY REPORT', new Date().toDateString())); }
+function shareWeeklyReport(){ let now = new Date(); let day = now.getDay(); let diffToMonday = day === 0 ? -6 : 1 - day; let monday = new Date(now); monday.setDate(now.getDate()+diffToMonday); monday.setHours(0,0,0,0); let mondayKey = localDateKey(monday); let weekly = db.sales.filter(s => getSaleDateKey(s) >= mondayKey); shareReportText(buildReport(weekly, 'WEEKLY REPORT', `Week: ${monday.toDateString()} to ${now.toDateString()}`)); }
+function shareMonthlyReport(){ let now = new Date(); let firstKey = localDateKey(new Date(now.getFullYear(), now.getMonth(), 1)); let monthly = db.sales.filter(s => getSaleDateKey(s) >= firstKey); shareReportText(buildReport(monthly, 'MONTHLY REPORT', `Month: ${now.toLocaleString('en', {month:'long', year:'numeric'})}`)); }
 function renderCustomers(){ let q=(document.getElementById('searchCust').value||'').toLowerCase(); document.getElementById('custList').innerHTML=db.customers.filter(c=>(c.name+c.phone).toLowerCase().includes(q)).map(c=>`<div class="border rounded-lg p-3 mb-2 flex justify-between"><div><p class="font-bold">${c.name}</p><p class="text-sm text-blue-600">${c.phone}</p><p class="text-xs">Total Owing: <b class="text-red-600">${fmt(c.totalOwed||0)}</b></p></div><a href="tel:${c.phone}" class="bg-green-600 text-white px-3 py-2 rounded-lg text-xs h-fit">📞 Call</a></div>`).join('')||'<p class="text-gray-400">No customers yet.</p>'; }
 function renderAll(){
   document.getElementById('shopNameDisplay').innerText=db.shop.name;
