@@ -72,7 +72,8 @@
       <input id="newStock" type="number" placeholder="Stock bags" class="border p-3 rounded-lg">
     </div>
     <button onclick="addBrand()" class="w-full bg-black text-white py-3 rounded-lg font-bold mt-2">+ Add Brand</button>
-    <h2 class="font-bold mt-6 mb-2">Your Stock</h2>
+    <h2 class="font-bold mt-6 mb-2">Your Stock — Available Amount</h2>
+    <p class="text-xs text-gray-500 mb-2">Available = Opening Stock - All Sales. It drops automatically after each sale.</p>
     <div id="stockList"></div>
   </div>
   <div id="page-customers" class="p-4 hidden">
@@ -125,13 +126,10 @@
   </div>
 </div>
 <script>
-// PWA Install
 let deferredPrompt=null;
 window.addEventListener('beforeinstallprompt', (e)=>{ e.preventDefault(); deferredPrompt=e; document.getElementById('installBanner').classList.remove('hidden'); });
 function installApp(){ if(deferredPrompt){ deferredPrompt.prompt(); deferredPrompt.userChoice.then(()=>{ deferredPrompt=null; document.getElementById('installBanner').classList.add('hidden'); }); } else { alert('On iPhone: Share > Add to Home Screen\nOn Android Chrome: Menu (3 dots) > Add to Home Screen / Install App'); } }
 if('serviceWorker' in navigator){ window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }); }
-
-// --- FIREBASE CONFIG - YOUR PROJECT ---
 const firebaseConfig = {
   apiKey: "AIzaSyBamNepGW8eMXeeWpaNE9uQ4ZwX5PDFBMI",
   authDomain: "cement-sales-app.firebaseapp.com",
@@ -146,16 +144,13 @@ let SHOP_ID = localStorage.getItem('cementShopId') || 'main-shop';
 function cloudRef(){ return rtdb.ref('shops/' + SHOP_ID + '/data'); }
 let isSyncingFromCloud = false;
 let cloudConnected = false;
-
 let db = JSON.parse(localStorage.getItem('cementDB')||'{"shop":{"name":"My Cement Shop","phone":"","address":""},"brands":[],"customers":[],"sales":[]}');
 let photoDB = JSON.parse(localStorage.getItem('cementPhotos')||'{}');
-
 function setCloudStatus(txt){ document.getElementById('cloudStatus').innerText = txt; }
 function saveLocal(){ localStorage.setItem('cementDB', JSON.stringify(db)); }
 function save(){
   saveLocal();
   renderAll();
-  // Save to Firebase in background - don't block UI
   if(cloudConnected || true){
     cloudRef().set({ db: db, updatedAt: Date.now() }).then(()=>{ setCloudStatus('🟢 Cloud Synced • ' + SHOP_ID); }).catch(e=>{ setCloudStatus('🟡 Saved on phone, cloud failed - will retry'); });
   }
@@ -164,22 +159,18 @@ function forceSync(){
   setCloudStatus('⏳ Syncing...');
   cloudRef().set({ db: db, updatedAt: Date.now() }).then(()=>{ alert('Synced to Cloud! Shop ID: '+SHOP_ID); setCloudStatus('🟢 Cloud Synced • '+SHOP_ID); }).catch(e=>{ alert('Sync failed: '+e.message+'\nCheck Realtime Database Rules are Test Mode'); });
 }
-// Listen for cloud changes - if you clear cache, this restores data
 cloudRef().on('value', (snap)=>{
   let val = snap.val();
   cloudConnected = true;
   if(!val || !val.db) {
-    // No cloud data yet - push current local data up (first time)
     if(db.sales.length>0 || db.brands.length>0){
       cloudRef().set({ db: db, updatedAt: Date.now() });
     }
     setCloudStatus('🟢 Cloud Connected • ' + SHOP_ID + ' (No cloud data yet)');
     return;
   }
-  // If cloud has data and local is empty, or cloud is newer, use cloud
   let localCount = (db.sales||[]).length;
   let cloudCount = (val.db.sales||[]).length;
-  // Only overwrite if local is empty (after cache clear) OR cloud has more sales
   if(localCount===0 && cloudCount>0){
     isSyncingFromCloud = true;
     db = val.db;
@@ -189,8 +180,6 @@ cloudRef().on('value', (snap)=>{
     alert('Data restored from Cloud! Found ' + cloudCount + ' sales.');
     isSyncingFromCloud = false;
   } else if(cloudCount > localCount && localCount>0){
-    // Cloud has more - ask? Auto-use cloud if local looks old
-    // For safety, keep local but show status
     setCloudStatus('🟢 Cloud Synced • ' + SHOP_ID);
   } else {
     setCloudStatus('🟢 Cloud Synced • ' + SHOP_ID);
@@ -199,7 +188,6 @@ cloudRef().on('value', (snap)=>{
   cloudConnected = false;
   setCloudStatus('🔴 Cloud Offline - Saved on phone only');
 });
-
 function fmt(n){return '₦'+Number(n||0).toLocaleString();}
 function localDateKey(d){ let dt = d ? new Date(d) : new Date(); return dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0'); }
 function todayKey(){ return localDateKey(new Date()); }
@@ -219,18 +207,33 @@ function saveSettings(){
   if(newId !== SHOP_ID){ SHOP_ID = newId; localStorage.setItem('cementShopId', SHOP_ID); alert('Shop ID changed to '+SHOP_ID+'. Reloading to load that shop data...'); location.reload(); return; }
   save(); closeSettings();
 }
-function addBrand(){let n=document.getElementById('newBrand').value.trim(); if(!n) return alert('Enter brand name'); db.brands.push({id:Date.now(),name:n,price:+document.getElementById('newPrice').value||0,cost:+document.getElementById('newCost').value||0,stock:+document.getElementById('newStock').value||0}); document.getElementById('newBrand').value=''; save(); alert('Brand added & synced to Cloud');}
+function addBrand(){let n=document.getElementById('newBrand').value.trim(); if(!n) return alert('Enter brand name'); db.brands.push({id:Date.now(),name:n,price:+document.getElementById('newPrice').value||0,cost:+document.getElementById('newCost').value||0,stock:+document.getElementById('newStock').value||0}); document.getElementById('newBrand').value=''; document.getElementById('newPrice').value=''; document.getElementById('newCost').value=''; document.getElementById('newStock').value=''; save(); alert('Brand added & synced to Cloud');}
 function addStock(id,amt){let b=db.brands.find(x=>x.id==id); b.stock+=amt; save();}
+function editStock(id){let b=db.brands.find(x=>x.id==id); let s=prompt('Set total AVAILABLE stock for '+b.name+' (current: '+b.stock+')', b.stock); if(s!==null && s!==''){ b.stock=+s; save(); }}
 function editPrice(id){let b=db.brands.find(x=>x.id==id); let p=prompt('New selling price for '+b.name, b.price); if(p!==null){b.price=+p; save();}}
 function deleteBrand(id){if(confirm('Delete this brand?')){db.brands=db.brands.filter(x=>x.id!=id); save();}}
 function fillCust(){let c=db.customers.find(x=>x.phone==document.getElementById('existingCust').value); if(c){document.getElementById('custName').value=c.name; document.getElementById('custPhone').value=c.phone;}}
 function calcTotal(){let bags=+document.getElementById('bags').value||0, price=+document.getElementById('sellPrice').value||0, del=+document.getElementById('delivery').value||0; let total=bags*price+del; document.getElementById('totalAmt').innerText=fmt(total); document.getElementById('partPayBox').classList.toggle('hidden',document.getElementById('payment').value!=='Part Payment'); return total;}
+function clearSellForm(){
+  document.getElementById('custName').value='';
+  document.getElementById('custPhone').value='';
+  document.getElementById('existingCust').value='';
+  document.getElementById('bags').value='';
+  document.getElementById('sellPrice').value='';
+  document.getElementById('delivery').value='0';
+  document.getElementById('payment').value='Cash';
+  document.getElementById('amountPaid').value='0';
+  document.getElementById('siteLoc').value='';
+  document.getElementById('totalAmt').innerText='₦0';
+  document.getElementById('partPayBox').classList.add('hidden');
+}
 function completeSale(){
   let brand=db.brands.find(x=>x.id==document.getElementById('sellBrand').value);
   if(!brand) return alert('Add a brand first in Stock tab');
   let name=document.getElementById('custName').value.trim()||'Walk-in Customer';
   let phone=document.getElementById('custPhone').value.trim();
   let bags=+document.getElementById('bags').value||0; if(bags<=0) return alert('Enter bags');
+  if(bags > (brand.stock||0)){ return alert('Not enough stock! You have only ' + (brand.stock||0) + ' bags of ' + brand.name + ' left. Add stock first in Stock tab.'); }
   let price=+document.getElementById('sellPrice').value||brand.price;
   let del=+document.getElementById('delivery').value||0; let total=bags*price+del;
   let pay=document.getElementById('payment').value;
@@ -242,7 +245,11 @@ function completeSale(){
   let sale={id:Date.now(),date:new Date().toLocaleString(),dateKey: todayKey(),brand:brand.name,bags,price,delivery:del,total,paid,owing,payment:pay,customer:name,phone,site:document.getElementById('siteLoc').value};
   db.sales.unshift(sale); save();
   alert('Sale saved & synced to Cloud! '+name+' - '+bags+' bags - '+fmt(total)+(owing>0?' - Owing: '+fmt(owing):''));
-  document.getElementById('custName').value=''; document.getElementById('custPhone').value='';
+  // --- FIX 2: CLEAR ALL SELL FIELDS AFTER SALE ---
+  clearSellForm();
+  // Restore brand price for next sale
+  let br2=db.brands.find(x=>x.id==document.getElementById('sellBrand').value);
+  if(br2){ document.getElementById('sellPrice').value=br2.price; document.getElementById('brandInfo').innerText=`Available: ${br2.stock} bags | Cost: ${fmt(br2.cost)} | Profit/bag: ${fmt(br2.price-br2.cost)}`; }
 }
 function markPaid(id){let s=db.sales.find(x=>x.id==id); let amt=+prompt('How much did they pay now?', s.owing); if(!amt) return; s.paid+=amt; s.owing-=amt; if(s.owing<=0) s.payment='Paid'; let c=db.customers.find(x=>x.phone==s.phone); if(c) c.totalOwed=Math.max(0,(c.totalOwed||0)-amt); save();}
 function shareReceipt(){let s=db.sales[0]; if(!s) return alert('No sale yet'); let txt=`${db.shop.name}\n${db.shop.phone}\n--- RECEIPT ---\nCustomer: ${s.customer} (${s.phone})\n${s.brand} - ${s.bags} bags @ ${fmt(s.price)}\nDelivery: ${fmt(s.delivery)}\nTOTAL: ${fmt(s.total)}\nPaid: ${fmt(s.paid)} | Owing: ${fmt(s.owing)}\nThank you!`; window.open('https://wa.me/'+(s.phone.replace(/\D/g,'')||'')+'?text='+encodeURIComponent(txt));}
@@ -289,9 +296,9 @@ function buildReport(salesList, title, periodText){
   let topBrand = Object.entries(byBrand).map(([n,bags])=>`• ${n}: ${bags} bags`).join('\n') || 'No sales';
   let debtors = db.sales.filter(s=>s.owing>0);
   let debtorText = debtors.length ? debtors.map(s=>`• ${s.customer} (${s.phone||'-'}) - Owes ${fmt(s.owing)}`).join('\n') : 'No one is owing.';
-  let stockText = db.brands.length ? db.brands.map(b=>`• ${b.name}: ${b.stock} bags left`).join('\n') : 'No stock';
+  let stockText = db.brands.length ? db.brands.map(b=>`• ${b.name}: ${b.stock} bags available`).join('\n') : 'No stock';
   let detailText = salesList.length ? salesList.map(s=>`• ${s.customer} - ${s.brand} ${s.bags} bags - ${fmt(s.total)} (${s.payment})`).join('\n') : 'No sales in this period.';
-  return `*${db.shop.name} - ${title}*\n${periodText}\n----------------------\nBags Sold: ${totalBags} bags\nTotal Sales: ${fmt(totalSales)}\nTotal Collected: ${fmt(totalPaid)}\nProfit: ${fmt(profit)}\n\nCash: ${fmt(cash)} | Transfer: ${fmt(transfer)} | Credit: ${fmt(credit)}\n\n*SALES DETAILS:*\n${detailText}\n\n*TOP CUSTOMERS:*\n${topCust}\n\n*TOP BRANDS:*\n${topBrand}\n\n*TOTAL OWING (All Time):*\n${fmt(db.sales.reduce((a,s)=>a+(s.owing||0),0))}\n${debtorText}\n\n*CURRENT STOCK:*\n${stockText}\n\nThank you!`;
+  return `*${db.shop.name} - ${title}*\n${periodText}\n----------------------\nBags Sold: ${totalBags} bags\nTotal Sales: ${fmt(totalSales)}\nTotal Collected: ${fmt(totalPaid)}\nProfit: ${fmt(profit)}\n\nCash: ${fmt(cash)} | Transfer: ${fmt(transfer)} | Credit: ${fmt(credit)}\n\n*SALES DETAILS:*\n${detailText}\n\n*TOP CUSTOMERS:*\n${topCust}\n\n*TOP BRANDS:*\n${topBrand}\n\n*TOTAL OWING (All Time):*\n${fmt(db.sales.reduce((a,s)=>a+(s.owing||0),0))}\n${debtorText}\n\n*CURRENT STOCK (Available):*\n${stockText}\n\nThank you!`;
 }
 function shareReportText(text){ if(navigator.share){ navigator.share({title:'Cement Report', text: text}).catch(()=>{ window.open('https://wa.me/?text='+encodeURIComponent(text)); }); } else { window.open('https://wa.me/?text='+encodeURIComponent(text)); } }
 function shareDailyReport(){ let tk = todayKey(); let todays = db.sales.filter(s => getSaleDateKey(s) === tk); if(todays.length === 0){ alert('No sales found for TODAY (' + new Date().toDateString() + '). Try Weekly or Monthly Report.'); } shareReportText(buildReport(todays, 'DAILY REPORT', new Date().toDateString())); }
@@ -304,11 +311,11 @@ function renderAll(){
   let tk = todayKey(); let tSales=0,tProfit=0;
   db.sales.forEach(s=>{ if(getSaleDateKey(s)===tk){tSales+=s.total; let b=db.brands.find(x=>x.name==s.brand); if(b) tProfit+=(s.price-b.cost)*s.bags;}});
   document.getElementById('todaySales').innerText=fmt(tSales); document.getElementById('todayProfit').innerText=fmt(tProfit); document.getElementById('totalDebt').innerText=fmt(db.sales.reduce((a,s)=>a+(s.owing||0),0));
-  let sel=document.getElementById('sellBrand'); let cur=sel.value; sel.innerHTML=db.brands.map(b=>`<option value="${b.id}">${b.name} - ${fmt(b.price)} - ${b.stock} bags left</option>`).join('')||'<option value="">No brand - add in Stock</option>';
-  if(cur) sel.value=cur; let br=db.brands.find(x=>x.id==sel.value); if(br){document.getElementById('sellPrice').value=br.price; document.getElementById('brandInfo').innerText=`Stock: ${br.stock} bags | Cost: ${fmt(br.cost)} | Profit/bag: ${fmt(br.price-br.cost)}`; calcTotal();}
-  sel.onchange=()=>{let b=db.brands.find(x=>x.id==sel.value); if(b){document.getElementById('sellPrice').value=b.price; document.getElementById('brandInfo').innerText=`Stock: ${b.stock} bags | Cost: ${fmt(b.cost)} | Profit/bag: ${fmt(b.price-b.cost)}`; calcTotal();}};
+  let sel=document.getElementById('sellBrand'); let cur=sel.value; sel.innerHTML=db.brands.map(b=>`<option value="${b.id}">${b.name} - ${fmt(b.price)} - ${b.stock} available</option>`).join('')||'<option value="">No brand - add in Stock</option>';
+  if(cur) sel.value=cur; let br=db.brands.find(x=>x.id==sel.value); if(br){document.getElementById('sellPrice').value=br.price; document.getElementById('brandInfo').innerText=`Available: ${br.stock} bags | Cost: ${fmt(br.cost)} | Profit/bag: ${fmt(br.price-br.cost)}`; calcTotal();}
+  sel.onchange=()=>{let b=db.brands.find(x=>x.id==sel.value); if(b){document.getElementById('sellPrice').value=b.price; document.getElementById('brandInfo').innerText=`Available: ${b.stock} bags | Cost: ${fmt(b.cost)} | Profit/bag: ${fmt(b.price-b.cost)}`; calcTotal();}};
   document.getElementById('existingCust').innerHTML='<option value="">-- Or select old customer --</option>'+db.customers.map(c=>`<option value="${c.phone}">${c.name} - ${c.phone}</option>`).join('');
-  document.getElementById('stockList').innerHTML=db.brands.map(b=>`<div class="border rounded-lg p-3 mb-2 flex justify-between"><div><p class="font-bold">${b.name}</p><p class="text-xs">Sell ${fmt(b.price)} | Cost ${fmt(b.cost)} | Stock <b>${b.stock} bags</b></p>${b.stock<20?'<p class="text-red-600 text-xs font-bold">⚠️ LOW STOCK</p>':''}</div><div class="flex flex-col gap-1"><button onclick="addStock(${b.id},50)" class="bg-green-100 px-2 py-1 rounded text-xs">+50 bags</button><button onclick="editPrice(${b.id})" class="bg-yellow-100 px-2 py-1 rounded text-xs">Edit Price</button><button onclick="deleteBrand(${b.id})" class="text-red-500 text-xs">Delete</button></div></div>`).join('')||'<p class="text-gray-400">No brands yet.</p>';
+  document.getElementById('stockList').innerHTML=db.brands.map(b=>`<div class="border rounded-lg p-3 mb-2 flex justify-between"><div><p class="font-bold">${b.name}</p><p class="text-xs">Sell ${fmt(b.price)} | Cost ${fmt(b.cost)}</p><p class="text-sm mt-1">Available: <b class="${b.stock<20?'text-red-600':'text-green-700'}">${b.stock} bags</b></p>${b.stock<20?'<p class="text-red-600 text-xs font-bold">⚠️ LOW STOCK</p>':''}</div><div class="flex flex-col gap-1"><button onclick="addStock(${b.id},10)" class="bg-green-100 px-2 py-1 rounded text-xs">+10 bags</button><button onclick="addStock(${b.id},50)" class="bg-green-100 px-2 py-1 rounded text-xs">+50 bags</button><button onclick="editStock(${b.id})" class="bg-blue-100 px-2 py-1 rounded text-xs">Edit Stock</button><button onclick="editPrice(${b.id})" class="bg-yellow-100 px-2 py-1 rounded text-xs">Edit Price</button><button onclick="deleteBrand(${b.id})" class="text-red-500 text-xs">Delete</button></div></div>`).join('')||'<p class="text-gray-400">No brands yet.</p>';
   renderCustomers();
   let list=db.sales.filter(s=>histFilter==='debt'?s.owing>0:true);
   document.getElementById('salesList').innerHTML=list.map(s=>`<div class="border rounded-lg p-3 mb-2"><div class="flex justify-between"><b>${s.customer}</b><span class="text-xs">${s.date}</span></div><p class="text-sm">${s.brand} - ${s.bags} bags @ ${fmt(s.price)}</p><p class="text-sm">Phone: ${s.phone||'-'} | Site: ${s.site||'-'}</p><p class="text-sm">Total: <b>${fmt(s.total)}</b> | Paid: ${fmt(s.paid)} | Owing: <b class="text-red-600">${fmt(s.owing)}</b></p>${s.owing>0?`<button onclick="markPaid(${s.id})" class="bg-green-700 text-white px-3 py-1 rounded mt-1 text-xs">Mark Payment Received</button>`:''}</div>`).join('')||'<p class="text-gray-400">No sales yet.</p>';
