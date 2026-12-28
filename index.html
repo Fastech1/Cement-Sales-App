@@ -8,17 +8,15 @@
 </head>
 <body class="bg-gray-100 min-h-screen">
 
-<!-- LOGIN -->
 <div id="authScreen" class="fixed inset-0 bg-green-900 flex items-center justify-center p-4 z-50">
   <div class="bg-white rounded-2xl p-5 w-full max-w-sm shadow-xl">
     <h2 class="font-bold text-2xl text-green-800">🏗️ Cement Sales</h2>
     <p class="text-xs text-gray-500 mb-4">Owner and staff use same Shop Code, different PIN.</p>
     <label class="text-xs font-bold">SHOP CODE</label>
     <input id="authShopCode" placeholder="e.g. musa-cement" class="w-full border p-3 rounded-lg mt-1 mb-3 lowercase">
-
     <div id="createFields" class="hidden">
       <label class="text-xs font-bold">SHOP NAME</label>
-      <input id="authShopName" placeholder="e.g. Alhaji Musa Cement" class="w-full border p-3 rounded-lg mt-1 mb-3">
+      <input id="authShopName" class="w-full border p-3 rounded-lg mt-1 mb-3">
       <label class="text-xs font-bold">OWNER PIN</label>
       <input id="authOwnerPin" type="password" inputmode="numeric" maxlength="6" class="w-full border p-3 rounded-lg mt-1 mb-3">
       <label class="text-xs font-bold">STAFF PIN (different)</label>
@@ -26,26 +24,20 @@
       <button onclick="createShop()" class="w-full bg-green-800 text-white py-3 rounded-lg font-bold">Create My Shop</button>
       <button onclick="toggleAuth(false)" class="w-full py-2 text-sm text-gray-500">I already have a shop, Login</button>
     </div>
-
     <div id="joinFields">
       <label class="text-xs font-bold">YOUR PIN</label>
-      <input id="authPin" type="password" inputmode="numeric" maxlength="6" placeholder="Owner or Staff PIN" class="w-full border p-3 rounded-lg mt-1 mb-3">
+      <input id="authPin" type="password" inputmode="numeric" maxlength="6" class="w-full border p-3 rounded-lg mt-1 mb-3">
       <button onclick="joinShop()" class="w-full bg-green-800 text-white py-3 rounded-lg font-bold">Login to Shop</button>
       <button onclick="toggleAuth(true)" class="w-full py-2 text-sm text-green-800 font-bold">New owner? Create Shop</button>
     </div>
     <p id="authMsg" class="text-xs text-red-600 mt-2"></p>
-    <p class="text-[11px] text-gray-400 mt-3">Note: Data is saved on this phone/browser per Shop Code.</p>
   </div>
 </div>
 
-<!-- APP -->
 <div id="app" class="hidden max-w-md mx-auto pb-24">
   <header class="bg-green-800 text-white p-4 sticky top-0 z-40">
     <div class="flex justify-between items-start">
-      <div>
-        <h1 id="shopTitle" class="font-bold text-lg leading-tight">Shop</h1>
-        <p id="roleLabel" class="text-xs opacity-80"></p>
-      </div>
+      <div><h1 id="shopTitle" class="font-bold text-lg"></h1><p id="roleLabel" class="text-xs opacity-80"></p></div>
       <button onclick="logout()" class="bg-white/20 px-3 py-1 rounded-lg text-sm">Logout</button>
     </div>
     <div class="grid grid-cols-3 gap-2 mt-4 text-center">
@@ -56,7 +48,6 @@
   </header>
 
   <main class="p-4 space-y-4">
-    <!-- SELL -->
     <section id="tab-sell" class="tab bg-white rounded-2xl p-4 shadow">
       <h2 class="font-bold mb-3">Record Sale</h2>
       <label class="text-xs font-bold">BRAND</label>
@@ -64,8 +55,10 @@
       <p id="sellInfo" class="text-xs text-gray-500 mb-3"></p>
       <label class="text-xs font-bold">QUANTITY (bags)</label>
       <input id="sellQty" type="number" min="1" value="1" oninput="updateSellInfo()" class="w-full border p-3 rounded-lg mt-1 mb-3">
-      <label class="text-xs font-bold">CUSTOMER NAME (optional)</label>
-      <input id="sellCustomer" placeholder="Customer name" class="w-full border p-3 rounded-lg mt-1 mb-3">
+      <label class="text-xs font-bold">CUSTOMER NAME</label>
+      <input id="sellCustomer" placeholder="Required for Credit" class="w-full border p-3 rounded-lg mt-1 mb-3">
+      <label class="text-xs font-bold">CUSTOMER PHONE (for debt)</label>
+      <input id="sellPhone" type="tel" placeholder="080..." class="w-full border p-3 rounded-lg mt-1 mb-3">
       <label class="text-xs font-bold">PAYMENT</label>
       <select id="sellPayment" class="w-full border p-3 rounded-lg mt-1 mb-4">
         <option>Cash</option><option>Transfer</option><option>POS</option><option>Credit</option>
@@ -74,7 +67,6 @@
       <div id="receipt" class="hidden mt-4 border border-dashed p-3 rounded-lg text-sm whitespace-pre-line"></div>
     </section>
 
-    <!-- STOCK -->
     <section id="tab-stock" class="tab hidden space-y-3">
       <div id="ownerStockForm" class="bg-white rounded-2xl p-4 shadow">
         <h2 class="font-bold mb-3">Add / Update Brand</h2>
@@ -83,25 +75,55 @@
           <input id="brandCost" type="number" placeholder="Cost ₦" class="border p-3 rounded-lg">
           <input id="brandPrice" type="number" placeholder="Selling ₦" class="border p-3 rounded-lg">
         </div>
-        <input id="brandStock" type="number" placeholder="Add stock qty e.g. 100" class="w-full border p-3 rounded-lg mt-2 mb-3">
+        <input id="brandStock" type="number" placeholder="Add stock qty" class="w-full border p-3 rounded-lg mt-2 mb-3">
         <button onclick="saveBrand()" class="w-full bg-green-800 text-white py-3 rounded-lg font-bold">Save Brand</button>
-        <p class="text-[11px] text-gray-400 mt-2">Same brand name updates price and adds stock.</p>
       </div>
+
       <div class="bg-white rounded-2xl p-4 shadow">
         <h2 class="font-bold mb-2">Stock</h2>
         <p id="stockValue" class="text-xs text-gray-500 mb-2"></p>
         <div id="stockList" class="space-y-2"></div>
       </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow">
+        <h2 class="font-bold mb-1">📸 Opening / Closing Stock Picture</h2>
+        <p class="text-xs text-gray-500 mb-3">Take picture morning before sales, and evening at closing.</p>
+        <div class="grid grid-cols-2 gap-2 mb-2">
+          <button onclick="setPhotoType('Opening')" id="btnOpening" class="py-2 rounded-lg font-bold bg-green-800 text-white">🌅 Opening</button>
+          <button onclick="setPhotoType('Closing')" id="btnClosing" class="py-2 rounded-lg font-bold border">🌙 Closing</button>
+        </div>
+        <input id="photoNote" placeholder="Note e.g. Dangote 50, BUA 30 counted" class="w-full border p-3 rounded-lg mb-2">
+        <label class="block w-full text-center bg-green-100 text-green-900 py-3 rounded-lg font-bold cursor-pointer">
+          📷 Take / Choose Picture
+          <input id="photoInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="saveStockPhoto(event)">
+        </label>
+        <div id="photoList" class="space-y-3 mt-4"></div>
+      </div>
     </section>
 
-    <!-- REPORTS -->
+    <section id="tab-debt" class="tab hidden space-y-3">
+      <div class="bg-white rounded-2xl p-4 shadow">
+        <h2 class="font-bold">Customer Debt / Credit</h2>
+        <p id="debtTotal" class="text-sm text-red-600 font-bold mt-1"></p>
+        <input id="debtSearch" oninput="render()" placeholder="Search customer name or phone" class="w-full border p-3 rounded-lg mt-3">
+      </div>
+      <div class="bg-white rounded-2xl p-4 shadow">
+        <h3 class="font-bold mb-2 text-sm">Add Old Debt Manually</h3>
+        <input id="manualDebtName" placeholder="Customer name" class="w-full border p-3 rounded-lg mb-2">
+        <input id="manualDebtPhone" placeholder="Phone" class="w-full border p-3 rounded-lg mb-2">
+        <input id="manualDebtAmount" type="number" placeholder="Amount owed ₦" class="w-full border p-3 rounded-lg mb-2">
+        <input id="manualDebtNote" placeholder="Note e.g. 10 bags Dangote" class="w-full border p-3 rounded-lg mb-3">
+        <button onclick="addManualDebt()" class="w-full border border-green-800 text-green-800 py-2 rounded-lg font-bold">Add Debt</button>
+      </div>
+      <div id="debtList" class="space-y-2"></div>
+    </section>
+
     <section id="tab-reports" class="tab hidden bg-white rounded-2xl p-4 shadow">
       <h2 class="font-bold mb-3">Sales History</h2>
       <div id="reportSummary" class="text-sm bg-gray-50 rounded-lg p-3 mb-3"></div>
       <div id="salesList" class="space-y-2"></div>
     </section>
 
-    <!-- SETTINGS -->
     <section id="tab-settings" class="tab hidden bg-white rounded-2xl p-4 shadow">
       <h2 class="font-bold mb-3">Settings</h2>
       <div id="ownerSettings">
@@ -109,17 +131,18 @@
         <input id="newStaffPin" type="password" inputmode="numeric" maxlength="6" class="w-full border p-3 rounded-lg mt-1 mb-2">
         <button onclick="changeStaffPin()" class="w-full border border-green-800 text-green-800 py-2 rounded-lg font-bold mb-6">Change Staff PIN</button>
         <label class="text-xs font-bold text-red-600">RESET SHOP DATA</label>
-        <input id="resetConfirm" placeholder="Type DELETE to confirm" class="w-full border p-3 rounded-lg mt-1 mb-2">
-        <button onclick="resetShop()" class="w-full bg-red-600 text-white py-3 rounded-lg font-bold">Delete All Sales and Stock</button>
+        <input id="resetConfirm" placeholder="Type DELETE" class="w-full border p-3 rounded-lg mt-1 mb-2">
+        <button onclick="resetShop()" class="w-full bg-red-600 text-white py-3 rounded-lg font-bold">Delete Sales, Stock, Debt, Pictures</button>
       </div>
-      <p id="staffSettingsMsg" class="hidden text-sm text-gray-500">Settings are owner only. Contact owner to change PIN or prices.</p>
+      <p id="staffSettingsMsg" class="hidden text-sm text-gray-500">Settings are owner only.</p>
     </section>
   </main>
 
   <nav class="fixed bottom-0 left-0 right-0 bg-white border-t z-40">
-    <div class="max-w-md mx-auto grid grid-cols-4 text-center text-xs font-bold">
+    <div class="max-w-md mx-auto grid grid-cols-5 text-center text-[11px] font-bold">
       <button onclick="showTab('sell')" class="py-3">🧾<br>Sell</button>
       <button onclick="showTab('stock')" class="py-3">📦<br>Stock</button>
+      <button onclick="showTab('debt')" class="py-3">📒<br>Debt</button>
       <button onclick="showTab('reports')" class="py-3">📊<br>Reports</button>
       <button onclick="showTab('settings')" class="py-3">⚙️<br>Settings</button>
     </div>
@@ -127,111 +150,12 @@
 </div>
 
 <script>
-let shopCode=null, role=null, db=null;
+let shopCode=null, role=null, db=null, photoType='Opening';
 const $=id=>document.getElementById(id);
 const money=n=>'₦'+Number(n||0).toLocaleString();
-const key=()=> 'cementShop_'+shopCode;
-function toggleAuth(create){ $('createFields').classList.toggle('hidden',!create); $('joinFields').classList.toggle('hidden',create); $('authMsg').textContent=''; }
-function cleanCode(){ return $('authShopCode').value.trim().toLowerCase().replace(/\s+/g,'-'); }
+const key=()=>'cementShop_'+shopCode;
+function toggleAuth(c){$('createFields').classList.toggle('hidden',!c);$('joinFields').classList.toggle('hidden',c);}
+function cleanCode(){return $('authShopCode').value.trim().toLowerCase().replace(/\s+/g,'-');}
 function createShop(){
   shopCode=cleanCode();
-  const name=$('authShopName').value.trim(), owner=$('authOwnerPin').value.trim(), staff=$('authStaffPin').value.trim();
-  if(!shopCode||!name||owner.length<4||staff.length<4) return $('authMsg').textContent='Fill all fields. PINs must be at least 4 digits.';
-  if(owner===staff) return $('authMsg').textContent='Owner PIN and Staff PIN must be different.';
-  if(localStorage.getItem(key())) return $('authMsg').textContent='Shop Code already exists on this device. Login instead.';
-  db={name,ownerPin:owner,staffPin:staff,brands:[],sales:[]};
-  role='owner'; save(); enterApp();
-}
-function joinShop(){
-  shopCode=cleanCode(); const pin=$('authPin').value.trim();
-  const raw=localStorage.getItem(key());
-  if(!shopCode||!raw) return $('authMsg').textContent='Shop not found on this device. Create it first.';
-  db=JSON.parse(raw);
-  if(pin===db.ownerPin) role='owner';
-  else if(pin===db.staffPin) role='staff';
-  else return $('authMsg').textContent='Wrong PIN.';
-  enterApp();
-}
-function save(){ localStorage.setItem(key(),JSON.stringify(db)); }
-function logout(){ location.reload(); }
-function enterApp(){
-  $('authScreen').classList.add('hidden'); $('app').classList.remove('hidden');
-  $('shopTitle').textContent=db.name;
-  $('roleLabel').textContent=(role==='owner'?'👑 Owner':'👤 Staff')+' • Code: '+shopCode;
-  const owner=role==='owner';
-  $('profitBox').style.display=owner?'':'none';
-  $('ownerStockForm').style.display=owner?'':'none';
-  $('ownerSettings').style.display=owner?'':'none';
-  $('staffSettingsMsg').classList.toggle('hidden',owner);
-  render();
-}
-function showTab(t){ document.querySelectorAll('.tab').forEach(x=>x.classList.add('hidden')); $('tab-'+t).classList.remove('hidden'); render(); }
-function saveBrand(){
-  if(role!=='owner') return alert('Owner only');
-  const name=$('brandName').value.trim(), cost=+$('brandCost').value, price=+$('brandPrice').value, add=+$('brandStock').value||0;
-  if(!name||!price) return alert('Enter brand and selling price');
-  let b=db.brands.find(x=>x.name.toLowerCase()===name.toLowerCase());
-  if(b){ b.cost=cost||b.cost; b.price=price; b.stock+=add; }
-  else db.brands.push({id:Date.now(),name,cost,price,stock:add});
-  save(); render(); alert('Saved');
-}
-function updateSellInfo(){
-  const b=db.brands.find(x=>x.id==$('sellBrand').value); if(!b){$('sellInfo').textContent='No brand yet. Owner must add stock first.';return;}
-  const qty=+$('sellQty').value||0;
-  $('sellInfo').textContent=`Price: ${money(b.price)} • Stock left: ${b.stock} • Total: ${money(b.price*qty)}`+(role==='owner'?` • Cost: ${money(b.cost)} • Profit: ${money((b.price-b.cost)*qty)}`:'');
-}
-function recordSale(){
-  const b=db.brands.find(x=>x.id==$('sellBrand').value); const qty=+$('sellQty').value;
-  if(!b||!qty||qty<1) return alert('Select brand and quantity');
-  if(qty>b.stock) return alert('Not enough stock. Left: '+b.stock);
-  b.stock-=qty;
-  const sale={id:Date.now(),date:new Date().toISOString(),brand:b.name,qty,price:b.price,cost:b.cost,total:b.price*qty,profit:(b.price-b.cost)*qty,customer:$('sellCustomer').value.trim(),payment:$('sellPayment').value,by:role};
-  db.sales.unshift(sale); save(); render();
-  $('receipt').classList.remove('hidden');
-  $('receipt').textContent=`${db.name}\n${new Date().toLocaleString()}\n${sale.brand} x ${qty}\nTotal: ${money(sale.total)}\nPayment: ${sale.payment}\nCustomer: ${sale.customer||'-'}\nThank you!`;
-}
-function deleteSale(id){
-  if(role!=='owner') return;
-  const s=db.sales.find(x=>x.id===id); if(!s||!confirm('Delete this sale and return stock?'))return;
-  const b=db.brands.find(x=>x.name===s.brand); if(b)b.stock+=s.qty;
-  db.sales=db.sales.filter(x=>x.id!==id); save(); render();
-}
-function changeStaffPin(){
-  const p=$('newStaffPin').value.trim();
-  if(p.length<4||p===db.ownerPin) return alert('Staff PIN must be 4+ digits and different from owner PIN');
-  db.staffPin=p; save(); alert('Staff PIN changed');
-}
-function resetShop(){
-  if(role!=='owner'||$('resetConfirm').value!=='DELETE') return alert('Type DELETE to confirm');
-  db.brands=[]; db.sales=[]; save(); render(); alert('Shop data cleared');
-}
-function render(){
-  if(!db)return;
-  const today=new Date().toDateString();
-  const todays=db.sales.filter(s=>new Date(s.date).toDateString()===today);
-  $('todaySales').textContent=money(todays.reduce((a,s)=>a+s.total,0));
-  $('todayBags').textContent=todays.reduce((a,s)=>a+s.qty,0);
-  $('todayProfit').textContent=money(todays.reduce((a,s)=>a+s.profit,0));
-
-  $('sellBrand').innerHTML=db.brands.map(b=>`<option value="${b.id}">${b.name} (${b.stock} left)</option>`).join('');
-  updateSellInfo();
-
-  $('stockValue').textContent=role==='owner'?'Stock value at cost: '+money(db.brands.reduce((a,b)=>a+b.cost*b.stock,0)):'';
-  $('stockList').innerHTML=db.brands.length?db.brands.map(b=>`
-    <div class="border rounded-xl p-3 flex justify-between">
-      <div><p class="font-bold">${b.name}</p><p class="text-xs text-gray-500">Selling: ${money(b.price)}${role==='owner'?' • Cost: '+money(b.cost)+' • Profit/bag: '+money(b.price-b.cost):''}</p></div>
-      <p class="font-bold ${b.stock<10?'text-red-600':'text-green-800'}">${b.stock} bags</p>
-    </div>`).join(''):'<p class="text-sm text-gray-500">No brands yet.</p>';
-
-  const total=db.sales.reduce((a,s)=>a+s.total,0), profit=db.sales.reduce((a,s)=>a+s.profit,0);
-  $('reportSummary').innerHTML=`Total sales: <b>${money(total)}</b><br>Bags sold: <b>${db.sales.reduce((a,s)=>a+s.qty,0)}</b>`+(role==='owner'?`<br>Total profit: <b>${money(profit)}</b>`:'');
-  $('salesList').innerHTML=db.sales.length?db.sales.map(s=>`
-    <div class="border rounded-xl p-3">
-      <div class="flex justify-between"><p class="font-bold text-sm">${s.brand} x ${s.qty}</p><p class="font-bold text-sm">${money(s.total)}</p></div>
-      <p class="text-xs text-gray-500">${new Date(s.date).toLocaleString()} • ${s.payment} • ${s.customer||'Walk-in'} • by ${s.by}${role==='owner'?' • Profit: '+money(s.profit):''}</p>
-      ${role==='owner'?`<button onclick="deleteSale(${s.id})" class="text-xs text-red-600 font-bold mt-1">Delete sale</button>`:''}
-    </div>`).join(''):'<p class="text-sm text-gray-500">No sales yet.</p>';
-}
-</script>
-</body>
-</html>
+  const name=$('authShopName
