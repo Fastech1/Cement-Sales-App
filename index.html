@@ -158,4 +158,161 @@ function toggleAuth(c){$('createFields').classList.toggle('hidden',!c);$('joinFi
 function cleanCode(){return $('authShopCode').value.trim().toLowerCase().replace(/\s+/g,'-');}
 function createShop(){
   shopCode=cleanCode();
-  const name=$('authShopName
+  const name=$('authShopName').value.trim(),o=$('authOwnerPin').value.trim(),s=$('authStaffPin').value.trim();
+  if(!shopCode||!name||o.length<4||s.length<4)return $('authMsg').textContent='Fill all fields, PIN 4+ digits.';
+  if(o===s)return $('authMsg').textContent='Owner and Staff PIN must differ.';
+  if(localStorage.getItem(key()))return $('authMsg').textContent='Shop exists on this device. Login.';
+  db={name,ownerPin:o,staffPin:s,brands:[],sales:[],debts:[],photos:[]};role='owner';save();enterApp();
+}
+function joinShop(){
+  shopCode=cleanCode();const raw=localStorage.getItem(key()),pin=$('authPin').value.trim();
+  if(!raw)return $('authMsg').textContent='Shop not found on this device.';
+  db=JSON.parse(raw);
+  if(pin===db.ownerPin)role='owner';else if(pin===db.staffPin)role='staff';else return $('authMsg').textContent='Wrong PIN.';
+  enterApp();
+}
+function save(){try{localStorage.setItem(key(),JSON.stringify(db));}catch(e){alert('Storage full. Delete old stock pictures.');}}
+function logout(){location.reload();}
+function enterApp(){
+  db.debts=db.debts||[];db.photos=db.photos||[];
+  $('authScreen').classList.add('hidden');$('app').classList.remove('hidden');
+  $('shopTitle').textContent=db.name;
+  $('roleLabel').textContent=(role==='owner'?'👑 Owner':'👤 Staff')+' • Code: '+shopCode;
+  const o=role==='owner';
+  $('profitBox').style.display=o?'':'none';
+  $('ownerStockForm').style.display=o?'':'none';
+  $('ownerSettings').style.display=o?'':'none';
+  $('staffSettingsMsg').classList.toggle('hidden',o);
+  render();
+}
+function showTab(t){document.querySelectorAll('.tab').forEach(x=>x.classList.add('hidden'));$('tab-'+t).classList.remove('hidden');render();}
+function saveBrand(){
+  const name=$('brandName').value.trim(),cost=+$('brandCost').value,price=+$('brandPrice').value,add=+$('brandStock').value||0;
+  if(!name||!price)return alert('Enter brand and selling price');
+  let b=db.brands.find(x=>x.name.toLowerCase()===name.toLowerCase());
+  if(b){b.cost=cost||b.cost;b.price=price;b.stock+=add;}else db.brands.push({id:Date.now(),name,cost,price,stock:add});
+  save();render();alert('Saved');
+}
+function updateSellInfo(){
+  const b=db.brands.find(x=>x.id==$('sellBrand').value);
+  if(!b){$('sellInfo').textContent='No brand yet. Owner must add stock.';return;}
+  const q=+$('sellQty').value||0;
+  $('sellInfo').textContent=`Price: ${money(b.price)} • Stock: ${b.stock} • Total: ${money(b.price*q)}`+(role==='owner'?` • Cost: ${money(b.cost)} • Profit: ${money((b.price-b.cost)*q)}`:'');
+}
+function recordSale(){
+  const b=db.brands.find(x=>x.id==$('sellBrand').value),q=+$('sellQty').value;
+  const customer=$('sellCustomer').value.trim(),phone=$('sellPhone').value.trim(),pay=$('sellPayment').value;
+  if(!b||q<1)return alert('Select brand and quantity');
+  if(q>b.stock)return alert('Not enough stock: '+b.stock);
+  if(pay==='Credit'&&!customer)return alert('Enter customer name for Credit sale');
+  b.stock-=q;
+  const s={id:Date.now(),date:new Date().toISOString(),brand:b.name,qty:q,price:b.price,cost:b.cost,total:b.price*q,profit:(b.price-b.cost)*q,customer,phone,payment:pay,by:role};
+  db.sales.unshift(s);
+  if(pay==='Credit')db.debts.unshift({id:Date.now()+1,date:s.date,customer,phone,amount:s.total,paid:0,note:`${b.name} x ${q}`,saleId:s.id});
+  save();render();
+  $('receipt').classList.remove('hidden');
+  $('receipt').textContent=`${db.name}\n${new Date().toLocaleString()}\n${s.brand} x ${q}\nTotal: ${money(s.total)}\nPayment: ${pay}\nCustomer: ${customer||'-'}\nThank you!`;
+}
+function addManualDebt(){
+  const customer=$('manualDebtName').value.trim(),amount=+$('manualDebtAmount').value;
+  if(!customer||!amount)return alert('Enter customer and amount');
+  db.debts.unshift({id:Date.now(),date:new Date().toISOString(),customer,phone:$('manualDebtPhone').value.trim(),amount,paid:0,note:$('manualDebtNote').value.trim()});
+  save();render();
+}
+function payDebt(id){
+  const d=db.debts.find(x=>x.id===id),bal=d.amount-d.paid;
+  const amt=prompt(`Balance: ${money(bal)}\nEnter amount paid now:`);
+  if(!amt)return;
+  const n=+amt;if(n<=0||n>bal)return alert('Invalid amount');
+  d.paid+=n;save();render();
+}
+function deleteDebt(id){if(role==='owner'&&confirm('Delete this debt record?')){db.debts=db.debts.filter(x=>x.id!==id);save();render();}}
+function setPhotoType(t){
+  photoType=t;
+  $('btnOpening').className='py-2 rounded-lg font-bold '+(t==='Opening'?'bg-green-800 text-white':'border');
+  $('btnClosing').className='py-2 rounded-lg font-bold '+(t==='Closing'?'bg-green-800 text-white':'border');
+}
+function saveStockPhoto(e){
+  const file=e.target.files[0];if(!file)return;
+  const img=new Image(),url=URL.createObjectURL(file);
+  img.onload=()=>{
+    const scale=Math.min(1,900/img.width),c=document.createElement('canvas');
+    c.width=img.width*scale;c.height=img.height*scale;
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    db.photos.unshift({id:Date.now(),date:new Date().toISOString(),type:photoType,note:$('photoNote').value.trim(),by:role,src:c.toDataURL('image/jpeg',0.65)});
+    $('photoNote').value='';e.target.value='';save();render();alert(photoType+' picture saved');
+  };
+  img.src=url;
+}
+function deletePhoto(id){if(role==='owner'&&confirm('Delete picture?')){db.photos=db.photos.filter(x=>x.id!==id);save();render();}}
+function deleteSale(id){
+  if(role!=='owner'||!confirm('Delete sale and return stock?'))return;
+  const s=db.sales.find(x=>x.id===id),b=db.brands.find(x=>x.name===s.brand);
+  if(b)b.stock+=s.qty;
+  db.sales=db.sales.filter(x=>x.id!==id);
+  db.debts=db.debts.filter(d=>d.saleId!==id);
+  save();render();
+}
+function changeStaffPin(){
+  const p=$('newStaffPin').value.trim();
+  if(p.length<4||p===db.ownerPin)return alert('Invalid staff PIN');
+  db.staffPin=p;save();alert('Staff PIN changed');
+}
+function resetShop(){
+  if($('resetConfirm').value!=='DELETE')return alert('Type DELETE');
+  db.brands=[];db.sales=[];db.debts=[];db.photos=[];save();render();
+}
+function render(){
+  if(!db)return;
+  const today=new Date().toDateString(),todays=db.sales.filter(s=>new Date(s.date).toDateString()===today);
+  $('todaySales').textContent=money(todays.reduce((a,s)=>a+s.total,0));
+  $('todayBags').textContent=todays.reduce((a,s)=>a+s.qty,0);
+  $('todayProfit').textContent=money(todays.reduce((a,s)=>a+s.profit,0));
+  $('sellBrand').innerHTML=db.brands.map(b=>`<option value="${b.id}">${b.name} (${b.stock} left)</option>`).join('');
+  updateSellInfo();
+  $('stockValue').textContent=role==='owner'?'Stock value at cost: '+money(db.brands.reduce((a,b)=>a+b.cost*b.stock,0)):'';
+  $('stockList').innerHTML=db.brands.length?db.brands.map(b=>`
+    <div class="border rounded-xl p-3 flex justify-between">
+      <div><p class="font-bold">${b.name}</p><p class="text-xs text-gray-500">Selling: ${money(b.price)}${role==='owner'?' • Cost: '+money(b.cost):''}</p></div>
+      <p class="font-bold ${b.stock<10?'text-red-600':'text-green-800'}">${b.stock} bags</p>
+    </div>`).join(''):'<p class="text-sm text-gray-500">No brands yet.</p>';
+
+  $('photoList').innerHTML=db.photos.length?db.photos.map(p=>`
+    <div class="border rounded-xl overflow-hidden">
+      <img src="${p.src}" class="w-full">
+      <div class="p-3">
+        <p class="font-bold text-sm">${p.type==='Opening'?'🌅':'🌙'} ${p.type} Stock</p>
+        <p class="text-xs text-gray-500">${new Date(p.date).toLocaleString()} • by ${p.by}</p>
+        ${p.note?`<p class="text-sm mt-1">${p.note}</p>`:''}
+        ${role==='owner'?`<button onclick="deletePhoto(${p.id})" class="text-xs text-red-600 font-bold mt-2">Delete picture</button>`:''}
+      </div>
+    </div>`).join(''):'<p class="text-sm text-gray-500">No stock pictures yet.</p>';
+
+  const q=($('debtSearch').value||'').toLowerCase();
+  const debts=db.debts.filter(d=>(d.customer+' '+d.phone).toLowerCase().includes(q));
+  $('debtTotal').textContent='Total still owed: '+money(db.debts.reduce((a,d)=>a+(d.amount-d.paid),0));
+  $('debtList').innerHTML=debts.length?debts.map(d=>{
+    const bal=d.amount-d.paid;
+    return `<div class="bg-white rounded-2xl p-4 shadow">
+      <div class="flex justify-between"><p class="font-bold">${d.customer}</p><p class="font-bold ${bal?'text-red-600':'text-green-700'}">${bal?money(bal)+' owed':'PAID ✅'}</p></div>
+      <p class="text-xs text-gray-500">${new Date(d.date).toLocaleDateString()} • ${d.phone||'No phone'} • ${d.note||''}</p>
+      <p class="text-xs mt-1">Total: ${money(d.amount)} • Paid: ${money(d.paid)}</p>
+      <div class="flex gap-2 mt-3">
+        ${bal?`<button onclick="payDebt(${d.id})" class="flex-1 bg-green-800 text-white py-2 rounded-lg font-bold text-sm">Record Payment</button>`:''}
+        ${d.phone?`<a href="tel:${d.phone}" class="px-4 py-2 border rounded-lg font-bold text-sm">Call</a>`:''}
+        ${role==='owner'?`<button onclick="deleteDebt(${d.id})" class="px-3 py-2 text-red-600 font-bold text-sm">Delete</button>`:''}
+      </div>
+    </div>`;}).join(''):'<p class="text-sm text-gray-500 bg-white p-4 rounded-2xl">No debt records.</p>';
+
+  const total=db.sales.reduce((a,s)=>a+s.total,0);
+  $('reportSummary').innerHTML=`Total sales: <b>${money(total)}</b><br>Bags: <b>${db.sales.reduce((a,s)=>a+s.qty,0)}</b>`+(role==='owner'?`<br>Profit: <b>${money(db.sales.reduce((a,s)=>a+s.profit,0))}</b>`:'');
+  $('salesList').innerHTML=db.sales.length?db.sales.map(s=>`
+    <div class="border rounded-xl p-3">
+      <div class="flex justify-between"><p class="font-bold text-sm">${s.brand} x ${s.qty}</p><p class="font-bold text-sm">${money(s.total)}</p></div>
+      <p class="text-xs text-gray-500">${new Date(s.date).toLocaleString()} • ${s.payment} • ${s.customer||'Walk-in'}${role==='owner'?' • Profit: '+money(s.profit):''}</p>
+      ${role==='owner'?`<button onclick="deleteSale(${s.id})" class="text-xs text-red-600 font-bold">Delete</button>`:''}
+    </div>`).join(''):'<p class="text-sm text-gray-500">No sales yet.</p>';
+}
+</script>
+</body>
+</html>
