@@ -5,15 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Cement Sales App</title>
 <script src="https://cdn.tailwindcss.com"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 </head>
 <body class="bg-gray-100 min-h-screen">
 
-<div id="authScreen" class="fixed inset-0 bg-green-900 flex items-center justify-center p-4 z-50">
-  <div class="bg-white rounded-2xl p-5 w-full max-w-sm shadow-xl">
+<div id="authScreen" class="fixed inset-0 bg-green-900 flex items-center justify-center p-4 z-50 overflow-y-auto">
+  <div class="bg-white rounded-2xl p-5 w-full max-w-sm shadow-xl my-auto">
     <h2 class="font-bold text-2xl text-green-800">🏗️ Cement Sales</h2>
-    <p class="text-xs text-gray-500 mb-4">Owner and staff use same Shop Code, different PIN.</p>
+    <p class="text-xs text-gray-500 mb-4">Synced online. Owner and staff use same Shop Code, different PIN.</p>
     <label class="text-xs font-bold">SHOP CODE</label>
-    <input id="authShopCode" placeholder="e.g. musa-cement" class="w-full border p-3 rounded-lg mt-1 mb-3 lowercase">
+    <input id="authShopCode" placeholder="e.g. modupeola" class="w-full border p-3 rounded-lg mt-1 mb-3 lowercase">
     <div id="createFields" class="hidden">
       <label class="text-xs font-bold">SHOP NAME</label>
       <input id="authShopName" class="w-full border p-3 rounded-lg mt-1 mb-3">
@@ -78,13 +80,11 @@
         <input id="brandStock" type="number" placeholder="Add stock qty" class="w-full border p-3 rounded-lg mt-2 mb-3">
         <button onclick="saveBrand()" class="w-full bg-green-800 text-white py-3 rounded-lg font-bold">Save Brand</button>
       </div>
-
       <div class="bg-white rounded-2xl p-4 shadow">
         <h2 class="font-bold mb-2">Stock</h2>
         <p id="stockValue" class="text-xs text-gray-500 mb-2"></p>
         <div id="stockList" class="space-y-2"></div>
       </div>
-
       <div class="bg-white rounded-2xl p-4 shadow">
         <h2 class="font-bold mb-1">📸 Opening / Closing Stock Picture</h2>
         <p class="text-xs text-gray-500 mb-3">Take picture morning before sales, and evening at closing.</p>
@@ -150,40 +150,79 @@
 </div>
 
 <script>
-let shopCode=null, role=null, db=null, photoType='Opening';
+firebase.initializeApp({
+  apiKey:"AIzaSyBamNepGWBeMXeeWpaNE9uQ4ZwX5PDFBMI",
+  authDomain:"cement-sales-app.firebaseapp.com",
+  databaseURL:"https://cement-sales-app-default-rtdb.firebaseio.com",
+  projectId:"cement-sales-app",
+  storageBucket:"cement-sales-app.firebasestorage.app",
+  messagingSenderId:"72646764696",
+  appId:"1:72646764696:web:c361b0d68ea358418748ed"
+});
+const cloud=firebase.database();
+let shopCode=null, role=null, db=null, photoType='Opening', listening=false;
 const $=id=>document.getElementById(id);
 const money=n=>'₦'+Number(n||0).toLocaleString();
 const key=()=>'cementShop_'+shopCode;
+const ref=()=>cloud.ref('shops/'+shopCode);
+function arr(x){return Array.isArray(x)?x:(x?Object.values(x):[]);}
+function normalize(d){d=d||{};d.brands=arr(d.brands);d.sales=arr(d.sales);d.debts=arr(d.debts);d.photos=arr(d.photos);return d;}
 function toggleAuth(c){$('createFields').classList.toggle('hidden',!c);$('joinFields').classList.toggle('hidden',c);}
-function cleanCode(){return $('authShopCode').value.trim().toLowerCase().replace(/\s+/g,'-');}
-function createShop(){
+function cleanCode(){return $('authShopCode').value.trim().toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'');}
+async function createShop(){
   shopCode=cleanCode();
   const name=$('authShopName').value.trim(),o=$('authOwnerPin').value.trim(),s=$('authStaffPin').value.trim();
   if(!shopCode||!name||o.length<4||s.length<4)return $('authMsg').textContent='Fill all fields, PIN 4+ digits.';
   if(o===s)return $('authMsg').textContent='Owner and Staff PIN must differ.';
-  if(localStorage.getItem(key()))return $('authMsg').textContent='Shop exists on this device. Login.';
-  db={name,ownerPin:o,staffPin:s,brands:[],sales:[],debts:[],photos:[]};role='owner';save();enterApp();
+  $('authMsg').textContent='Checking online...';
+  try{
+    const snap=await ref().once('value');
+    if(snap.exists())return $('authMsg').textContent='Shop exists online. Login instead.';
+    db=normalize({name,ownerPin:o,staffPin:s,brands:[],sales:[],debts:[],photos:[]});role='owner';
+    await save();enterApp();
+  }catch(e){$('authMsg').textContent='Network/Firebase error: '+e.message;}
 }
-function joinShop(){
-  shopCode=cleanCode();const raw=localStorage.getItem(key()),pin=$('authPin').value.trim();
-  if(!raw)return $('authMsg').textContent='Shop not found on this device.';
-  db=JSON.parse(raw);
-  if(pin===db.ownerPin)role='owner';else if(pin===db.staffPin)role='staff';else return $('authMsg').textContent='Wrong PIN.';
-  enterApp();
+async function joinShop(){
+  shopCode=cleanCode();const pin=$('authPin').value.trim();
+  if(!shopCode||!pin)return $('authMsg').textContent='Enter shop code and PIN.';
+  $('authMsg').textContent='Checking online...';
+  try{
+    const snap=await ref().once('value');
+    if(snap.exists()){
+      db=normalize(snap.val());
+    }else{
+      const raw=localStorage.getItem(key());
+      if(!raw)return $('authMsg').textContent='Shop not found online. Create it first on owner device.';
+      db=normalize(JSON.parse(raw));
+      if(pin!==db.ownerPin&&pin!==db.staffPin)return $('authMsg').textContent='Wrong PIN.';
+      await save(); // migrate local laptop data to Firebase
+    }
+    if(pin===db.ownerPin)role='owner';else if(pin===db.staffPin)role='staff';else return $('authMsg').textContent='Wrong PIN.';
+    enterApp();
+  }catch(e){$('authMsg').textContent='Network/Firebase error: '+e.message;}
 }
-function save(){try{localStorage.setItem(key(),JSON.stringify(db));}catch(e){alert('Storage full. Delete old stock pictures.');}}
+async function save(){
+  localStorage.setItem(key(),JSON.stringify(db));
+  await ref().set(db);
+}
 function logout(){location.reload();}
 function enterApp(){
-  db.debts=db.debts||[];db.photos=db.photos||[];
+  db=normalize(db);
   $('authScreen').classList.add('hidden');$('app').classList.remove('hidden');
   $('shopTitle').textContent=db.name;
-  $('roleLabel').textContent=(role==='owner'?'👑 Owner':'👤 Staff')+' • Code: '+shopCode;
+  $('roleLabel').textContent=(role==='owner'?'👑 Owner':'👤 Staff')+' • Code: '+shopCode+' • Synced ☁️';
   const o=role==='owner';
   $('profitBox').style.display=o?'':'none';
   $('ownerStockForm').style.display=o?'':'none';
   $('ownerSettings').style.display=o?'':'none';
   $('staffSettingsMsg').classList.toggle('hidden',o);
   render();
+  if(!listening){
+    listening=true;
+    ref().on('value',snap=>{
+      if(snap.exists()){db=normalize(snap.val());localStorage.setItem(key(),JSON.stringify(db));$('shopTitle').textContent=db.name;render();}
+    });
+  }
 }
 function showTab(t){document.querySelectorAll('.tab').forEach(x=>x.classList.add('hidden'));$('tab-'+t).classList.remove('hidden');render();}
 function saveBrand(){
@@ -191,7 +230,7 @@ function saveBrand(){
   if(!name||!price)return alert('Enter brand and selling price');
   let b=db.brands.find(x=>x.name.toLowerCase()===name.toLowerCase());
   if(b){b.cost=cost||b.cost;b.price=price;b.stock+=add;}else db.brands.push({id:Date.now(),name,cost,price,stock:add});
-  save();render();alert('Saved');
+  save();render();alert('Saved and synced');
 }
 function updateSellInfo(){
   const b=db.brands.find(x=>x.id==$('sellBrand').value);
@@ -236,11 +275,11 @@ function saveStockPhoto(e){
   const file=e.target.files[0];if(!file)return;
   const img=new Image(),url=URL.createObjectURL(file);
   img.onload=()=>{
-    const scale=Math.min(1,900/img.width),c=document.createElement('canvas');
+    const scale=Math.min(1,700/img.width),c=document.createElement('canvas');
     c.width=img.width*scale;c.height=img.height*scale;
     c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-    db.photos.unshift({id:Date.now(),date:new Date().toISOString(),type:photoType,note:$('photoNote').value.trim(),by:role,src:c.toDataURL('image/jpeg',0.65)});
-    $('photoNote').value='';e.target.value='';save();render();alert(photoType+' picture saved');
+    db.photos.unshift({id:Date.now(),date:new Date().toISOString(),type:photoType,note:$('photoNote').value.trim(),by:role,src:c.toDataURL('image/jpeg',0.6)});
+    $('photoNote').value='';e.target.value='';save();render();alert(photoType+' picture saved and synced');
   };
   img.src=url;
 }
@@ -256,7 +295,7 @@ function deleteSale(id){
 function changeStaffPin(){
   const p=$('newStaffPin').value.trim();
   if(p.length<4||p===db.ownerPin)return alert('Invalid staff PIN');
-  db.staffPin=p;save();alert('Staff PIN changed');
+  db.staffPin=p;save();alert('Staff PIN changed and synced');
 }
 function resetShop(){
   if($('resetConfirm').value!=='DELETE')return alert('Type DELETE');
@@ -268,7 +307,9 @@ function render(){
   $('todaySales').textContent=money(todays.reduce((a,s)=>a+s.total,0));
   $('todayBags').textContent=todays.reduce((a,s)=>a+s.qty,0);
   $('todayProfit').textContent=money(todays.reduce((a,s)=>a+s.profit,0));
+  const cur=$('sellBrand').value;
   $('sellBrand').innerHTML=db.brands.map(b=>`<option value="${b.id}">${b.name} (${b.stock} left)</option>`).join('');
+  if(cur)$('sellBrand').value=cur;
   updateSellInfo();
   $('stockValue').textContent=role==='owner'?'Stock value at cost: '+money(db.brands.reduce((a,b)=>a+b.cost*b.stock,0)):'';
   $('stockList').innerHTML=db.brands.length?db.brands.map(b=>`
@@ -276,7 +317,6 @@ function render(){
       <div><p class="font-bold">${b.name}</p><p class="text-xs text-gray-500">Selling: ${money(b.price)}${role==='owner'?' • Cost: '+money(b.cost):''}</p></div>
       <p class="font-bold ${b.stock<10?'text-red-600':'text-green-800'}">${b.stock} bags</p>
     </div>`).join(''):'<p class="text-sm text-gray-500">No brands yet.</p>';
-
   $('photoList').innerHTML=db.photos.length?db.photos.map(p=>`
     <div class="border rounded-xl overflow-hidden">
       <img src="${p.src}" class="w-full">
@@ -287,9 +327,8 @@ function render(){
         ${role==='owner'?`<button onclick="deletePhoto(${p.id})" class="text-xs text-red-600 font-bold mt-2">Delete picture</button>`:''}
       </div>
     </div>`).join(''):'<p class="text-sm text-gray-500">No stock pictures yet.</p>';
-
   const q=($('debtSearch').value||'').toLowerCase();
-  const debts=db.debts.filter(d=>(d.customer+' '+d.phone).toLowerCase().includes(q));
+  const debts=db.debts.filter(d=>(d.customer+' '+(d.phone||'')).toLowerCase().includes(q));
   $('debtTotal').textContent='Total still owed: '+money(db.debts.reduce((a,d)=>a+(d.amount-d.paid),0));
   $('debtList').innerHTML=debts.length?debts.map(d=>{
     const bal=d.amount-d.paid;
@@ -303,7 +342,6 @@ function render(){
         ${role==='owner'?`<button onclick="deleteDebt(${d.id})" class="px-3 py-2 text-red-600 font-bold text-sm">Delete</button>`:''}
       </div>
     </div>`;}).join(''):'<p class="text-sm text-gray-500 bg-white p-4 rounded-2xl">No debt records.</p>';
-
   const total=db.sales.reduce((a,s)=>a+s.total,0);
   $('reportSummary').innerHTML=`Total sales: <b>${money(total)}</b><br>Bags: <b>${db.sales.reduce((a,s)=>a+s.qty,0)}</b>`+(role==='owner'?`<br>Profit: <b>${money(db.sales.reduce((a,s)=>a+s.profit,0))}</b>`:'');
   $('salesList').innerHTML=db.sales.length?db.sales.map(s=>`
