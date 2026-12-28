@@ -6,350 +6,414 @@
 <title>Cement Sales App</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 </head>
 <body class="bg-gray-100 min-h-screen">
 
 <div id="authScreen" class="fixed inset-0 bg-green-900 flex items-center justify-center p-4 z-50 overflow-y-auto">
-  <div class="bg-white rounded-2xl p-5 w-full max-w-sm shadow-xl my-auto">
-    <h2 class="font-bold text-2xl text-green-800">🏗️ Cement Sales</h2>
-    <p class="text-xs text-gray-500 mb-4">Synced online. Owner and staff use same Shop Code, different PIN.</p>
-    <label class="text-xs font-bold">SHOP CODE</label>
-    <input id="authShopCode" placeholder="e.g. modupeola" class="w-full border p-3 rounded-lg mt-1 mb-3 lowercase">
-    <div id="createFields" class="hidden">
-      <label class="text-xs font-bold">SHOP NAME</label>
-      <input id="authShopName" class="w-full border p-3 rounded-lg mt-1 mb-3">
-      <label class="text-xs font-bold">OWNER PIN</label>
-      <input id="authOwnerPin" type="password" inputmode="numeric" maxlength="6" class="w-full border p-3 rounded-lg mt-1 mb-3">
-      <label class="text-xs font-bold">STAFF PIN (different)</label>
-      <input id="authStaffPin" type="password" inputmode="numeric" maxlength="6" class="w-full border p-3 rounded-lg mt-1 mb-3">
-      <button onclick="createShop()" class="w-full bg-green-800 text-white py-3 rounded-lg font-bold">Create My Shop</button>
-      <button onclick="toggleAuth(false)" class="w-full py-2 text-sm text-gray-500">I already have a shop, Login</button>
-    </div>
-    <div id="joinFields">
-      <label class="text-xs font-bold">YOUR PIN</label>
-      <input id="authPin" type="password" inputmode="numeric" maxlength="6" class="w-full border p-3 rounded-lg mt-1 mb-3">
-      <button onclick="joinShop()" class="w-full bg-green-800 text-white py-3 rounded-lg font-bold">Login to Shop</button>
-      <button onclick="toggleAuth(true)" class="w-full py-2 text-sm text-green-800 font-bold">New owner? Create Shop</button>
-    </div>
-    <p id="authMsg" class="text-xs text-red-600 mt-2"></p>
+ <div class="bg-white rounded-2xl p-5 w-full max-w-sm shadow-xl my-auto">
+  <h2 class="font-bold text-2xl text-green-800">🏗️ Cement Sales</h2>
+  <p class="text-xs text-gray-500 mb-4">Owner uses email. Staff uses username only.</p>
+  <div class="grid grid-cols-2 gap-2 mb-4">
+   <button onclick="showAuth('owner')" class="bg-green-800 text-white py-2 rounded-lg font-bold">Owner</button>
+   <button onclick="showAuth('staff')" class="border border-green-800 text-green-800 py-2 rounded-lg font-bold">Staff</button>
   </div>
+  <div id="ownerAuth">
+   <label class="text-xs font-bold">SHOP CODE</label>
+   <input id="authShopCode" placeholder="e.g. modupeola" class="w-full border p-3 rounded-lg mt-1 mb-3 lowercase">
+   <label class="text-xs font-bold">SHOP NAME (new shop only)</label>
+   <input id="authShopName" class="w-full border p-3 rounded-lg mt-1 mb-3">
+   <label class="text-xs font-bold">OLD OWNER PIN (existing shop claim only)</label>
+   <input id="authOldPin" type="password" inputmode="numeric" class="w-full border p-3 rounded-lg mt-1 mb-3">
+   <label class="text-xs font-bold">OWNER EMAIL</label>
+   <input id="authEmail" type="email" class="w-full border p-3 rounded-lg mt-1 mb-3">
+   <label class="text-xs font-bold">PASSWORD</label>
+   <input id="authPassword" type="password" class="w-full border p-3 rounded-lg mt-1 mb-3">
+   <button onclick="ownerLogin()" class="w-full bg-green-800 text-white py-3 rounded-lg font-bold">Owner Login</button>
+   <button onclick="ownerSignup()" class="w-full border border-green-800 text-green-800 py-3 rounded-lg font-bold mt-2">Create / Claim My Shop</button>
+   <button onclick="forgotPassword()" class="w-full py-2 text-sm text-gray-500">Forgot password?</button>
+  </div>
+  <div id="staffAuth" class="hidden">
+   <label class="text-xs font-bold">SHOP CODE</label>
+   <input id="staffShopCode" placeholder="e.g. modupeola" class="w-full border p-3 rounded-lg mt-1 mb-3 lowercase">
+   <label class="text-xs font-bold">YOUR NAME (joining only)</label>
+   <input id="staffName" class="w-full border p-3 rounded-lg mt-1 mb-3">
+   <label class="text-xs font-bold">USERNAME</label>
+   <input id="staffUsername" placeholder="e.g. tunde" class="w-full border p-3 rounded-lg mt-1 mb-3 lowercase">
+   <label class="text-xs font-bold">INVITE CODE (joining only)</label>
+   <input id="staffInvite" class="w-full border p-3 rounded-lg mt-1 mb-3 uppercase">
+   <label class="text-xs font-bold">PASSWORD</label>
+   <input id="staffPassword" type="password" class="w-full border p-3 rounded-lg mt-1 mb-3">
+   <button onclick="staffLogin()" class="w-full bg-green-800 text-white py-3 rounded-lg font-bold">Staff Login</button>
+   <button onclick="staffSignup()" class="w-full border border-green-800 text-green-800 py-3 rounded-lg font-bold mt-2">Join Shop</button>
+  </div>
+  <p id="authMsg" class="text-xs text-red-600 mt-2"></p>
+ </div>
 </div>
 
 <div id="app" class="hidden max-w-md mx-auto pb-24">
-  <header class="bg-green-800 text-white p-4 sticky top-0 z-40">
-    <div class="flex justify-between items-start">
-      <div><h1 id="shopTitle" class="font-bold text-lg"></h1><p id="roleLabel" class="text-xs opacity-80"></p></div>
-      <button onclick="logout()" class="bg-white/20 px-3 py-1 rounded-lg text-sm">Logout</button>
+ <header class="bg-green-800 text-white p-4 sticky top-0 z-40">
+  <div class="flex justify-between items-start">
+   <div><h1 id="shopTitle" class="font-bold text-lg"></h1><p id="roleLabel" class="text-xs opacity-80"></p></div>
+   <button onclick="logout()" class="bg-white/20 px-3 py-1 rounded-lg text-sm">Logout</button>
+  </div>
+  <div class="grid grid-cols-3 gap-2 mt-4 text-center">
+   <div class="bg-white/15 rounded-xl p-2"><p class="text-[10px]">TODAY SALES</p><p id="todaySales" class="font-bold text-sm">₦0</p></div>
+   <div class="bg-white/15 rounded-xl p-2"><p class="text-[10px]">BAGS SOLD</p><p id="todayBags" class="font-bold text-sm">0</p></div>
+   <div id="profitBox" class="bg-white/15 rounded-xl p-2"><p class="text-[10px]">TODAY PROFIT</p><p id="todayProfit" class="font-bold text-sm">₦0</p></div>
+  </div>
+ </header>
+
+ <main class="p-4 space-y-4">
+  <section id="tab-sell" class="tab bg-white rounded-2xl p-4 shadow">
+   <h2 class="font-bold mb-3">Record Sale</h2>
+   <label class="text-xs font-bold">BRAND</label>
+   <select id="sellBrand" onchange="updateSellInfo()" class="w-full border p-3 rounded-lg mt-1 mb-2"></select>
+   <p id="sellInfo" class="text-xs text-gray-500 mb-3"></p>
+   <label class="text-xs font-bold">QUANTITY (bags)</label>
+   <input id="sellQty" type="number" min="1" value="1" oninput="updateSellInfo()" class="w-full border p-3 rounded-lg mt-1 mb-3">
+   <label class="text-xs font-bold">CUSTOMER NAME</label>
+   <input id="sellCustomer" placeholder="Required for Credit" class="w-full border p-3 rounded-lg mt-1 mb-3">
+   <label class="text-xs font-bold">CUSTOMER PHONE (for debt)</label>
+   <input id="sellPhone" type="tel" placeholder="080..." class="w-full border p-3 rounded-lg mt-1 mb-3">
+   <label class="text-xs font-bold">PAYMENT</label>
+   <select id="sellPayment" class="w-full border p-3 rounded-lg mt-1 mb-4"><option>Cash</option><option>Transfer</option><option>POS</option><option>Credit</option></select>
+   <button onclick="recordSale()" class="w-full bg-green-800 text-white py-3 rounded-lg font-bold">Save Sale</button>
+   <div id="receipt" class="hidden mt-4 border border-dashed p-3 rounded-lg text-sm whitespace-pre-line"></div>
+  </section>
+
+  <section id="tab-stock" class="tab hidden space-y-3">
+   <div id="ownerStockForm" class="bg-white rounded-2xl p-4 shadow">
+    <h2 class="font-bold mb-3">Add / Update Brand</h2>
+    <input id="brandName" placeholder="Brand e.g. Dangote 42.5" class="w-full border p-3 rounded-lg mb-2">
+    <div class="grid grid-cols-2 gap-2">
+     <input id="brandCost" type="number" placeholder="Cost ₦" class="border p-3 rounded-lg">
+     <input id="brandPrice" type="number" placeholder="Selling ₦" class="border p-3 rounded-lg">
     </div>
-    <div class="grid grid-cols-3 gap-2 mt-4 text-center">
-      <div class="bg-white/15 rounded-xl p-2"><p class="text-[10px]">TODAY SALES</p><p id="todaySales" class="font-bold text-sm">₦0</p></div>
-      <div class="bg-white/15 rounded-xl p-2"><p class="text-[10px]">BAGS SOLD</p><p id="todayBags" class="font-bold text-sm">0</p></div>
-      <div id="profitBox" class="bg-white/15 rounded-xl p-2"><p class="text-[10px]">TODAY PROFIT</p><p id="todayProfit" class="font-bold text-sm">₦0</p></div>
+    <input id="brandStock" type="number" placeholder="Add stock qty" class="w-full border p-3 rounded-lg mt-2 mb-3">
+    <button onclick="saveBrand()" class="w-full bg-green-800 text-white py-3 rounded-lg font-bold">Save Brand</button>
+   </div>
+   <div class="bg-white rounded-2xl p-4 shadow">
+    <h2 class="font-bold mb-2">Stock</h2><p id="stockValue" class="text-xs text-gray-500 mb-2"></p>
+    <div id="stockList" class="space-y-2"></div>
+   </div>
+   <div class="bg-white rounded-2xl p-4 shadow">
+    <h2 class="font-bold mb-1">📸 Opening / Closing Stock Picture</h2>
+    <p class="text-xs text-gray-500 mb-3">Take picture morning before sales, and evening at closing.</p>
+    <div class="grid grid-cols-2 gap-2 mb-2">
+     <button onclick="setPhotoType('Opening')" id="btnOpening" class="py-2 rounded-lg font-bold bg-green-800 text-white">🌅 Opening</button>
+     <button onclick="setPhotoType('Closing')" id="btnClosing" class="py-2 rounded-lg font-bold border">🌙 Closing</button>
     </div>
-  </header>
+    <input id="photoNote" placeholder="Note e.g. Dangote 50, BUA 30 counted" class="w-full border p-3 rounded-lg mb-2">
+    <label class="block w-full text-center bg-green-100 text-green-900 py-3 rounded-lg font-bold cursor-pointer">📷 Take / Choose Picture
+     <input id="photoInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="saveStockPhoto(event)">
+    </label>
+    <div id="photoList" class="space-y-3 mt-4"></div>
+   </div>
+  </section>
 
-  <main class="p-4 space-y-4">
-    <section id="tab-sell" class="tab bg-white rounded-2xl p-4 shadow">
-      <h2 class="font-bold mb-3">Record Sale</h2>
-      <label class="text-xs font-bold">BRAND</label>
-      <select id="sellBrand" onchange="updateSellInfo()" class="w-full border p-3 rounded-lg mt-1 mb-2"></select>
-      <p id="sellInfo" class="text-xs text-gray-500 mb-3"></p>
-      <label class="text-xs font-bold">QUANTITY (bags)</label>
-      <input id="sellQty" type="number" min="1" value="1" oninput="updateSellInfo()" class="w-full border p-3 rounded-lg mt-1 mb-3">
-      <label class="text-xs font-bold">CUSTOMER NAME</label>
-      <input id="sellCustomer" placeholder="Required for Credit" class="w-full border p-3 rounded-lg mt-1 mb-3">
-      <label class="text-xs font-bold">CUSTOMER PHONE (for debt)</label>
-      <input id="sellPhone" type="tel" placeholder="080..." class="w-full border p-3 rounded-lg mt-1 mb-3">
-      <label class="text-xs font-bold">PAYMENT</label>
-      <select id="sellPayment" class="w-full border p-3 rounded-lg mt-1 mb-4">
-        <option>Cash</option><option>Transfer</option><option>POS</option><option>Credit</option>
-      </select>
-      <button onclick="recordSale()" class="w-full bg-green-800 text-white py-3 rounded-lg font-bold">Save Sale</button>
-      <div id="receipt" class="hidden mt-4 border border-dashed p-3 rounded-lg text-sm whitespace-pre-line"></div>
-    </section>
+  <section id="tab-debt" class="tab hidden space-y-3">
+   <div class="bg-white rounded-2xl p-4 shadow">
+    <h2 class="font-bold">Customer Debt / Credit</h2><p id="debtTotal" class="text-sm text-red-600 font-bold mt-1"></p>
+    <input id="debtSearch" oninput="render()" placeholder="Search customer name or phone" class="w-full border p-3 rounded-lg mt-3">
+   </div>
+   <div class="bg-white rounded-2xl p-4 shadow">
+    <h3 class="font-bold mb-2 text-sm">Add Old Debt Manually</h3>
+    <input id="manualDebtName" placeholder="Customer name" class="w-full border p-3 rounded-lg mb-2">
+    <input id="manualDebtPhone" placeholder="Phone" class="w-full border p-3 rounded-lg mb-2">
+    <input id="manualDebtAmount" type="number" placeholder="Amount owed ₦" class="w-full border p-3 rounded-lg mb-2">
+    <input id="manualDebtNote" placeholder="Note e.g. 10 bags Dangote" class="w-full border p-3 rounded-lg mb-3">
+    <button onclick="addManualDebt()" class="w-full border border-green-800 text-green-800 py-2 rounded-lg font-bold">Add Debt</button>
+   </div>
+   <div id="debtList" class="space-y-2"></div>
+  </section>
 
-    <section id="tab-stock" class="tab hidden space-y-3">
-      <div id="ownerStockForm" class="bg-white rounded-2xl p-4 shadow">
-        <h2 class="font-bold mb-3">Add / Update Brand</h2>
-        <input id="brandName" placeholder="Brand e.g. Dangote 42.5" class="w-full border p-3 rounded-lg mb-2">
-        <div class="grid grid-cols-2 gap-2">
-          <input id="brandCost" type="number" placeholder="Cost ₦" class="border p-3 rounded-lg">
-          <input id="brandPrice" type="number" placeholder="Selling ₦" class="border p-3 rounded-lg">
-        </div>
-        <input id="brandStock" type="number" placeholder="Add stock qty" class="w-full border p-3 rounded-lg mt-2 mb-3">
-        <button onclick="saveBrand()" class="w-full bg-green-800 text-white py-3 rounded-lg font-bold">Save Brand</button>
-      </div>
-      <div class="bg-white rounded-2xl p-4 shadow">
-        <h2 class="font-bold mb-2">Stock</h2>
-        <p id="stockValue" class="text-xs text-gray-500 mb-2"></p>
-        <div id="stockList" class="space-y-2"></div>
-      </div>
-      <div class="bg-white rounded-2xl p-4 shadow">
-        <h2 class="font-bold mb-1">📸 Opening / Closing Stock Picture</h2>
-        <p class="text-xs text-gray-500 mb-3">Take picture morning before sales, and evening at closing.</p>
-        <div class="grid grid-cols-2 gap-2 mb-2">
-          <button onclick="setPhotoType('Opening')" id="btnOpening" class="py-2 rounded-lg font-bold bg-green-800 text-white">🌅 Opening</button>
-          <button onclick="setPhotoType('Closing')" id="btnClosing" class="py-2 rounded-lg font-bold border">🌙 Closing</button>
-        </div>
-        <input id="photoNote" placeholder="Note e.g. Dangote 50, BUA 30 counted" class="w-full border p-3 rounded-lg mb-2">
-        <label class="block w-full text-center bg-green-100 text-green-900 py-3 rounded-lg font-bold cursor-pointer">
-          📷 Take / Choose Picture
-          <input id="photoInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="saveStockPhoto(event)">
-        </label>
-        <div id="photoList" class="space-y-3 mt-4"></div>
-      </div>
-    </section>
+  <section id="tab-reports" class="tab hidden bg-white rounded-2xl p-4 shadow">
+   <h2 class="font-bold mb-3">Sales History</h2>
+   <div id="reportSummary" class="text-sm bg-gray-50 rounded-lg p-3 mb-3"></div>
+   <div id="salesList" class="space-y-2"></div>
+  </section>
 
-    <section id="tab-debt" class="tab hidden space-y-3">
-      <div class="bg-white rounded-2xl p-4 shadow">
-        <h2 class="font-bold">Customer Debt / Credit</h2>
-        <p id="debtTotal" class="text-sm text-red-600 font-bold mt-1"></p>
-        <input id="debtSearch" oninput="render()" placeholder="Search customer name or phone" class="w-full border p-3 rounded-lg mt-3">
-      </div>
-      <div class="bg-white rounded-2xl p-4 shadow">
-        <h3 class="font-bold mb-2 text-sm">Add Old Debt Manually</h3>
-        <input id="manualDebtName" placeholder="Customer name" class="w-full border p-3 rounded-lg mb-2">
-        <input id="manualDebtPhone" placeholder="Phone" class="w-full border p-3 rounded-lg mb-2">
-        <input id="manualDebtAmount" type="number" placeholder="Amount owed ₦" class="w-full border p-3 rounded-lg mb-2">
-        <input id="manualDebtNote" placeholder="Note e.g. 10 bags Dangote" class="w-full border p-3 rounded-lg mb-3">
-        <button onclick="addManualDebt()" class="w-full border border-green-800 text-green-800 py-2 rounded-lg font-bold">Add Debt</button>
-      </div>
-      <div id="debtList" class="space-y-2"></div>
-    </section>
+  <section id="tab-settings" class="tab hidden bg-white rounded-2xl p-4 shadow">
+   <h2 class="font-bold mb-3">Settings</h2>
+   <div id="ownerSettings">
+    <label class="text-xs font-bold">STAFF INVITE CODE</label>
+    <div id="inviteCode" class="text-xl font-bold bg-gray-100 p-3 rounded-lg my-2"></div>
+    <button onclick="newInvite()" class="w-full border border-green-800 text-green-800 py-2 rounded-lg font-bold mb-4">Generate New Invite Code</button>
+    <h3 class="font-bold mt-4">Pending Staff</h3><div id="pendingList" class="space-y-2 mb-4"></div>
+    <h3 class="font-bold">Active Staff</h3><div id="memberList" class="space-y-2 mb-6"></div>
+    <label class="text-xs font-bold text-red-600">RESET SHOP DATA</label>
+    <input id="resetConfirm" placeholder="Type DELETE" class="w-full border p-3 rounded-lg mt-1 mb-2">
+    <button onclick="resetShop()" class="w-full bg-red-600 text-white py-3 rounded-lg font-bold">Delete Sales, Stock, Debt, Pictures</button>
+   </div>
+   <p id="staffSettingsMsg" class="hidden text-sm text-gray-500">Settings are owner only.</p>
+  </section>
+ </main>
 
-    <section id="tab-reports" class="tab hidden bg-white rounded-2xl p-4 shadow">
-      <h2 class="font-bold mb-3">Sales History</h2>
-      <div id="reportSummary" class="text-sm bg-gray-50 rounded-lg p-3 mb-3"></div>
-      <div id="salesList" class="space-y-2"></div>
-    </section>
-
-    <section id="tab-settings" class="tab hidden bg-white rounded-2xl p-4 shadow">
-      <h2 class="font-bold mb-3">Settings</h2>
-      <div id="ownerSettings">
-        <label class="text-xs font-bold">NEW STAFF PIN</label>
-        <input id="newStaffPin" type="password" inputmode="numeric" maxlength="6" class="w-full border p-3 rounded-lg mt-1 mb-2">
-        <button onclick="changeStaffPin()" class="w-full border border-green-800 text-green-800 py-2 rounded-lg font-bold mb-6">Change Staff PIN</button>
-        <label class="text-xs font-bold text-red-600">RESET SHOP DATA</label>
-        <input id="resetConfirm" placeholder="Type DELETE" class="w-full border p-3 rounded-lg mt-1 mb-2">
-        <button onclick="resetShop()" class="w-full bg-red-600 text-white py-3 rounded-lg font-bold">Delete Sales, Stock, Debt, Pictures</button>
-      </div>
-      <p id="staffSettingsMsg" class="hidden text-sm text-gray-500">Settings are owner only.</p>
-    </section>
-  </main>
-
-  <nav class="fixed bottom-0 left-0 right-0 bg-white border-t z-40">
-    <div class="max-w-md mx-auto grid grid-cols-5 text-center text-[11px] font-bold">
-      <button onclick="showTab('sell')" class="py-3">🧾<br>Sell</button>
-      <button onclick="showTab('stock')" class="py-3">📦<br>Stock</button>
-      <button onclick="showTab('debt')" class="py-3">📒<br>Debt</button>
-      <button onclick="showTab('reports')" class="py-3">📊<br>Reports</button>
-      <button onclick="showTab('settings')" class="py-3">⚙️<br>Settings</button>
-    </div>
-  </nav>
+ <nav class="fixed bottom-0 left-0 right-0 bg-white border-t z-40">
+  <div class="max-w-md mx-auto grid grid-cols-5 text-center text-[11px] font-bold">
+   <button onclick="showTab('sell')" class="py-3">🧾<br>Sell</button>
+   <button onclick="showTab('stock')" class="py-3">📦<br>Stock</button>
+   <button onclick="showTab('debt')" class="py-3">📒<br>Debt</button>
+   <button onclick="showTab('reports')" class="py-3">📊<br>Reports</button>
+   <button onclick="showTab('settings')" class="py-3">⚙️<br>Settings</button>
+  </div>
+ </nav>
 </div>
 
 <script>
 firebase.initializeApp({
-  apiKey:"AIzaSyBamNepGWBeMXeeWpaNE9uQ4ZwX5PDFBMI",
-  authDomain:"cement-sales-app.firebaseapp.com",
-  databaseURL:"https://cement-sales-app-default-rtdb.firebaseio.com",
-  projectId:"cement-sales-app",
-  storageBucket:"cement-sales-app.firebasestorage.app",
-  messagingSenderId:"72646764696",
-  appId:"1:72646764696:web:c361b0d68ea358418748ed"
+ apiKey:"AIzaSyBamNepGWBeMXeeWpaNE9uQ4ZwX5PDFBMI",
+ authDomain:"cement-sales-app.firebaseapp.com",
+ databaseURL:"https://cement-sales-app-default-rtdb.firebaseio.com",
+ projectId:"cement-sales-app",
+ storageBucket:"cement-sales-app.firebasestorage.app",
+ messagingSenderId:"72646764696",
+ appId:"1:72646764696:web:c361b0d68ea358418748ed"
 });
-const cloud=firebase.database();
-let shopCode=null, role=null, db=null, photoType='Opening', listening=false;
+const cloud=firebase.database(),auth=firebase.auth();
+let shopCode=null,role=null,db=null,photoType='Opening',listening=false,currentUid=null,userName='';
 const $=id=>document.getElementById(id);
 const money=n=>'₦'+Number(n||0).toLocaleString();
 const key=()=>'cementShop_'+shopCode;
 const ref=()=>cloud.ref('shops/'+shopCode);
+const clean=v=>v.trim().toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'');
+const msg=t=>$('authMsg').textContent=t;
+const makeInvite=()=>Math.random().toString(36).slice(2,6).toUpperCase()+'-'+Math.floor(1000+Math.random()*9000);
 function arr(x){return Array.isArray(x)?x:(x?Object.values(x):[]);}
-function normalize(d){d=d||{};d.brands=arr(d.brands);d.sales=arr(d.sales);d.debts=arr(d.debts);d.photos=arr(d.photos);return d;}
-function toggleAuth(c){$('createFields').classList.toggle('hidden',!c);$('joinFields').classList.toggle('hidden',c);}
-function cleanCode(){return $('authShopCode').value.trim().toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'');}
-async function createShop(){
-  shopCode=cleanCode();
-  const name=$('authShopName').value.trim(),o=$('authOwnerPin').value.trim(),s=$('authStaffPin').value.trim();
-  if(!shopCode||!name||o.length<4||s.length<4)return $('authMsg').textContent='Fill all fields, PIN 4+ digits.';
-  if(o===s)return $('authMsg').textContent='Owner and Staff PIN must differ.';
-  $('authMsg').textContent='Checking online...';
-  try{
-    const snap=await ref().once('value');
-    if(snap.exists())return $('authMsg').textContent='Shop exists online. Login instead.';
-    db=normalize({name,ownerPin:o,staffPin:s,brands:[],sales:[],debts:[],photos:[]});role='owner';
-    await save();enterApp();
-  }catch(e){$('authMsg').textContent='Network/Firebase error: '+e.message;}
+function normalize(d){d=d||{};d.brands=arr(d.brands);d.sales=arr(d.sales);d.debts=arr(d.debts);d.photos=arr(d.photos);d.members=d.members||{};d.memberNames=d.memberNames||{};d.pending=d.pending||{};return d;}
+function showAuth(m){$('ownerAuth').classList.toggle('hidden',m!=='owner');$('staffAuth').classList.toggle('hidden',m!=='staff');msg('');}
+
+async function loadProfile(uid){
+ const p=(await cloud.ref('users/'+uid).once('value')).val();
+ if(!p)throw Error('User record not found.');
+ if(p.status!=='active')throw Error('Waiting for owner approval.');
+ shopCode=p.shopId;role=p.role;userName=p.name||'';
+ const s=await ref().once('value');
+ if(!s.exists())throw Error('Shop not found.');
+ db=normalize(s.val());
+ if(!db.members[uid])throw Error('You were removed from this shop.');
+ currentUid=uid;enterApp();
 }
-async function joinShop(){
-  shopCode=cleanCode();const pin=$('authPin').value.trim();
-  if(!shopCode||!pin)return $('authMsg').textContent='Enter shop code and PIN.';
-  $('authMsg').textContent='Checking online...';
-  try{
-    const snap=await ref().once('value');
-    if(snap.exists()){
-      db=normalize(snap.val());
-    }else{
-      const raw=localStorage.getItem(key());
-      if(!raw)return $('authMsg').textContent='Shop not found online. Create it first on owner device.';
-      db=normalize(JSON.parse(raw));
-      if(pin!==db.ownerPin&&pin!==db.staffPin)return $('authMsg').textContent='Wrong PIN.';
-      await save(); // migrate local laptop data to Firebase
-    }
-    if(pin===db.ownerPin)role='owner';else if(pin===db.staffPin)role='staff';else return $('authMsg').textContent='Wrong PIN.';
-    enterApp();
-  }catch(e){$('authMsg').textContent='Network/Firebase error: '+e.message;}
+async function ownerSignup(){
+ shopCode=clean($('authShopCode').value);
+ const email=$('authEmail').value.trim(),pass=$('authPassword').value,name=$('authShopName').value.trim(),old=$('authOldPin').value.trim();
+ if(!shopCode||!email||pass.length<6)return msg('Enter shop code, email, password 6+ characters.');
+ try{
+  msg('Checking shop...');
+  const oldShop=(await ref().once('value')).val();
+  if(oldShop&&oldShop.ownerUid)return msg('Shop already claimed. Owner Login instead.');
+  if(oldShop&&old!==String(oldShop.ownerPin))return msg('Wrong old Owner PIN.');
+  if(!oldShop&&!name)return msg('Enter shop name for new shop.');
+  const uid=(await auth.createUserWithEmailAndPassword(email,pass)).user.uid,invite=makeInvite();
+  const shop=oldShop?{...oldShop,ownerUid:uid,inviteCode:invite,members:{[uid]:'owner'},memberNames:{[uid]:'Owner'},ownerPin:null,staffPin:null}
+   :{name,ownerUid:uid,inviteCode:invite,members:{[uid]:'owner'},memberNames:{[uid]:'Owner'},plan:'trial',brands:[],sales:[],debts:[],photos:[]};
+  await cloud.ref().update({['shops/'+shopCode]:shop,['users/'+uid]:{name:'Owner',email,shopId:shopCode,role:'owner',status:'active',createdAt:Date.now()}});
+  await loadProfile(uid);
+ }catch(e){msg(e.message);}
 }
+async function ownerLogin(){
+ try{msg('Logging in...');const c=await auth.signInWithEmailAndPassword($('authEmail').value.trim(),$('authPassword').value);await loadProfile(c.user.uid);}
+ catch(e){msg('Login failed: '+e.message);}
+}
+async function forgotPassword(){
+ const email=$('authEmail').value.trim();
+ if(!email)return msg('Enter your owner email first.');
+ try{await auth.sendPasswordResetEmail(email);msg('Password reset email sent. Check inbox/spam.');}catch(e){msg(e.message);}
+}
+const staffEmail=(shop,user)=>user+'@'+shop+'.staff.cementapp.app';
+async function staffSignup(){
+ shopCode=clean($('staffShopCode').value);
+ const user=clean($('staffUsername').value),name=$('staffName').value.trim(),invite=$('staffInvite').value.trim().toUpperCase(),pass=$('staffPassword').value;
+ if(!shopCode||!user||!name||pass.length<6)return msg('Fill shop, name, username, password 6+.');
+ try{
+  const shop=(await ref().once('value')).val();
+  if(!shop)return msg('Shop not found.');
+  if(invite!==shop.inviteCode)return msg('Wrong invite code.');
+  const uid=(await auth.createUserWithEmailAndPassword(staffEmail(shopCode,user),pass)).user.uid;
+  await cloud.ref().update({
+   ['users/'+uid]:{name,username:user,shopId:shopCode,role:'staff',status:'pending',createdAt:Date.now()},
+   ['shops/'+shopCode+'/pending/'+uid]:{name,username:user,createdAt:Date.now()}
+  });
+  await auth.signOut();msg('Request sent. Owner must approve you in Settings.');
+ }catch(e){msg(e.message);}
+}
+async function staffLogin(){
+ shopCode=clean($('staffShopCode').value);
+ const user=clean($('staffUsername').value);
+ try{msg('Logging in...');const c=await auth.signInWithEmailAndPassword(staffEmail(shopCode,user),$('staffPassword').value);await loadProfile(c.user.uid);}
+ catch(e){msg('Login failed: '+e.message);}
+}
+function renderStaff(){
+ if(role!=='owner'||!$('inviteCode'))return;
+ $('inviteCode').textContent=db.inviteCode||'Not set';
+ const pend=db.pending||{},mem=db.members||{},names=db.memberNames||{};
+ $('pendingList').innerHTML=Object.keys(pend).length?Object.entries(pend).map(([uid,p])=>
+  `<div class="flex justify-between items-center bg-yellow-50 p-3 rounded-lg"><span><b>${p.name}</b><br><small>@${p.username}</small></span><span><button onclick="approveStaff('${uid}')" class="bg-green-700 text-white px-3 py-1 rounded">Approve</button> <button onclick="rejectStaff('${uid}')" class="bg-red-600 text-white px-3 py-1 rounded">Reject</button></span></div>`).join('')
+  :'<p class="text-sm text-gray-500">No pending staff.</p>';
+ const staff=Object.entries(mem).filter(([uid,r])=>r==='staff');
+ $('memberList').innerHTML=staff.length?staff.map(([uid])=>
+  `<div class="flex justify-between bg-gray-50 p-3 rounded-lg"><span>${names[uid]||'Staff member'}</span><button onclick="removeStaff('${uid}')" class="text-red-600 font-bold">Remove</button></div>`).join('')
+  :'<p class="text-sm text-gray-500">No active staff.</p>';
+}
+async function approveStaff(uid){
+ const p=db.pending[uid];
+ await cloud.ref().update({['users/'+uid+'/status']:'active',['shops/'+shopCode+'/members/'+uid]:'staff',['shops/'+shopCode+'/memberNames/'+uid]:p.name+' (@'+p.username+')',['shops/'+shopCode+'/pending/'+uid]:null});
+ alert(p.name+' approved');
+}
+async function rejectStaff(uid){await cloud.ref().update({['users/'+uid+'/status']:'rejected',['shops/'+shopCode+'/pending/'+uid]:null});}
+async function removeStaff(uid){
+ if(!confirm('Remove this staff access?'))return;
+ await cloud.ref().update({['users/'+uid+'/status']:'removed',['shops/'+shopCode+'/members/'+uid]:null,['shops/'+shopCode+'/memberNames/'+uid]:null});
+}
+async function newInvite(){await ref().child('inviteCode').set(makeInvite());}
+auth.onAuthStateChanged(async u=>{if(u&&!currentUid){try{await loadProfile(u.uid);}catch(e){msg(e.message);await auth.signOut();}}});
+
 async function save(){
-  localStorage.setItem(key(),JSON.stringify(db));
-  await ref().set(db);
+ localStorage.setItem(key(),JSON.stringify(db));
+ await ref().update({name:db.name,brands:db.brands,sales:db.sales,debts:db.debts,photos:db.photos});
 }
-function logout(){location.reload();}
+async function logout(){await auth.signOut();location.reload();}
 function enterApp(){
-  db=normalize(db);
-  $('authScreen').classList.add('hidden');$('app').classList.remove('hidden');
-  $('shopTitle').textContent=db.name;
-  $('roleLabel').textContent=(role==='owner'?'👑 Owner':'👤 Staff')+' • Code: '+shopCode+' • Synced ☁️';
-  const o=role==='owner';
-  $('profitBox').style.display=o?'':'none';
-  $('ownerStockForm').style.display=o?'':'none';
-  $('ownerSettings').style.display=o?'':'none';
-  $('staffSettingsMsg').classList.toggle('hidden',o);
-  render();
-  if(!listening){
-    listening=true;
-    ref().on('value',snap=>{
-      if(snap.exists()){db=normalize(snap.val());localStorage.setItem(key(),JSON.stringify(db));$('shopTitle').textContent=db.name;render();}
-    });
-  }
+ db=normalize(db);
+ $('authScreen').classList.add('hidden');$('app').classList.remove('hidden');
+ $('shopTitle').textContent=db.name;
+ $('roleLabel').textContent=(role==='owner'?'👑 Owner':'👤 '+userName)+' • Code: '+shopCode+' • Synced ☁️';
+ const o=role==='owner';
+ $('profitBox').style.display=o?'':'none';
+ $('ownerStockForm').style.display=o?'':'none';
+ $('ownerSettings').style.display=o?'':'none';
+ $('staffSettingsMsg').classList.toggle('hidden',o);
+ render();renderStaff();
+ if(!listening){
+  listening=true;
+  ref().on('value',snap=>{
+   if(snap.exists()){db=normalize(snap.val());localStorage.setItem(key(),JSON.stringify(db));$('shopTitle').textContent=db.name;render();renderStaff();}
+  });
+ }
 }
 function showTab(t){document.querySelectorAll('.tab').forEach(x=>x.classList.add('hidden'));$('tab-'+t).classList.remove('hidden');render();}
 function saveBrand(){
-  const name=$('brandName').value.trim(),cost=+$('brandCost').value,price=+$('brandPrice').value,add=+$('brandStock').value||0;
-  if(!name||!price)return alert('Enter brand and selling price');
-  let b=db.brands.find(x=>x.name.toLowerCase()===name.toLowerCase());
-  if(b){b.cost=cost||b.cost;b.price=price;b.stock+=add;}else db.brands.push({id:Date.now(),name,cost,price,stock:add});
-  save();render();alert('Saved and synced');
+ const name=$('brandName').value.trim(),cost=+$('brandCost').value,price=+$('brandPrice').value,add=+$('brandStock').value||0;
+ if(!name||!price)return alert('Enter brand and selling price');
+ let b=db.brands.find(x=>x.name.toLowerCase()===name.toLowerCase());
+ if(b){b.cost=cost||b.cost;b.price=price;b.stock+=add;}else db.brands.push({id:Date.now(),name,cost,price,stock:add});
+ save();render();alert('Saved and synced');
 }
 function updateSellInfo(){
-  const b=db.brands.find(x=>x.id==$('sellBrand').value);
-  if(!b){$('sellInfo').textContent='No brand yet. Owner must add stock.';return;}
-  const q=+$('sellQty').value||0;
-  $('sellInfo').textContent=`Price: ${money(b.price)} • Stock: ${b.stock} • Total: ${money(b.price*q)}`+(role==='owner'?` • Cost: ${money(b.cost)} • Profit: ${money((b.price-b.cost)*q)}`:'');
+ const b=db.brands.find(x=>x.id==$('sellBrand').value);
+ if(!b){$('sellInfo').textContent='No brand yet. Owner must add stock.';return;}
+ const q=+$('sellQty').value||0;
+ $('sellInfo').textContent=`Price: ${money(b.price)} • Stock: ${b.stock} • Total: ${money(b.price*q)}`+(role==='owner'?` • Cost: ${money(b.cost)} • Profit: ${money((b.price-b.cost)*q)}`:'');
 }
 function recordSale(){
-  const b=db.brands.find(x=>x.id==$('sellBrand').value),q=+$('sellQty').value;
-  const customer=$('sellCustomer').value.trim(),phone=$('sellPhone').value.trim(),pay=$('sellPayment').value;
-  if(!b||q<1)return alert('Select brand and quantity');
-  if(q>b.stock)return alert('Not enough stock: '+b.stock);
-  if(pay==='Credit'&&!customer)return alert('Enter customer name for Credit sale');
-  b.stock-=q;
-  const s={id:Date.now(),date:new Date().toISOString(),brand:b.name,qty:q,price:b.price,cost:b.cost,total:b.price*q,profit:(b.price-b.cost)*q,customer,phone,payment:pay,by:role};
-  db.sales.unshift(s);
-  if(pay==='Credit')db.debts.unshift({id:Date.now()+1,date:s.date,customer,phone,amount:s.total,paid:0,note:`${b.name} x ${q}`,saleId:s.id});
-  save();render();
-  $('receipt').classList.remove('hidden');
-  $('receipt').textContent=`${db.name}\n${new Date().toLocaleString()}\n${s.brand} x ${q}\nTotal: ${money(s.total)}\nPayment: ${pay}\nCustomer: ${customer||'-'}\nThank you!`;
+ const b=db.brands.find(x=>x.id==$('sellBrand').value),q=+$('sellQty').value;
+ const customer=$('sellCustomer').value.trim(),phone=$('sellPhone').value.trim(),pay=$('sellPayment').value;
+ if(!b||q<1)return alert('Select brand and quantity');
+ if(q>b.stock)return alert('Not enough stock: '+b.stock);
+ if(pay==='Credit'&&!customer)return alert('Enter customer name for Credit sale');
+ b.stock-=q;
+ const s={id:Date.now(),date:new Date().toISOString(),brand:b.name,qty:q,price:b.price,cost:b.cost,total:b.price*q,profit:(b.price-b.cost)*q,customer,phone,payment:pay,by:userName||role,byUid:currentUid};
+ db.sales.unshift(s);
+ if(pay==='Credit')db.debts.unshift({id:Date.now()+1,date:s.date,customer,phone,amount:s.total,paid:0,note:`${b.name} x ${q}`,saleId:s.id});
+ save();render();
+ $('receipt').classList.remove('hidden');
+ $('receipt').textContent=`${db.name}\n${new Date().toLocaleString()}\n${s.brand} x ${q}\nTotal: ${money(s.total)}\nPayment: ${pay}\nCustomer: ${customer||'-'}\nThank you!`;
 }
 function addManualDebt(){
-  const customer=$('manualDebtName').value.trim(),amount=+$('manualDebtAmount').value;
-  if(!customer||!amount)return alert('Enter customer and amount');
-  db.debts.unshift({id:Date.now(),date:new Date().toISOString(),customer,phone:$('manualDebtPhone').value.trim(),amount,paid:0,note:$('manualDebtNote').value.trim()});
-  save();render();
+ const customer=$('manualDebtName').value.trim(),amount=+$('manualDebtAmount').value;
+ if(!customer||!amount)return alert('Enter customer and amount');
+ db.debts.unshift({id:Date.now(),date:new Date().toISOString(),customer,phone:$('manualDebtPhone').value.trim(),amount,paid:0,note:$('manualDebtNote').value.trim()});
+ save();render();
 }
 function payDebt(id){
-  const d=db.debts.find(x=>x.id===id),bal=d.amount-d.paid;
-  const amt=prompt(`Balance: ${money(bal)}\nEnter amount paid now:`);
-  if(!amt)return;
-  const n=+amt;if(n<=0||n>bal)return alert('Invalid amount');
-  d.paid+=n;save();render();
+ const d=db.debts.find(x=>x.id===id),bal=d.amount-d.paid;
+ const amt=prompt(`Balance: ${money(bal)}\nEnter amount paid now:`);
+ if(!amt)return;
+ const n=+amt;if(n<=0||n>bal)return alert('Invalid amount');
+ d.paid+=n;save();render();
 }
 function deleteDebt(id){if(role==='owner'&&confirm('Delete this debt record?')){db.debts=db.debts.filter(x=>x.id!==id);save();render();}}
 function setPhotoType(t){
-  photoType=t;
-  $('btnOpening').className='py-2 rounded-lg font-bold '+(t==='Opening'?'bg-green-800 text-white':'border');
-  $('btnClosing').className='py-2 rounded-lg font-bold '+(t==='Closing'?'bg-green-800 text-white':'border');
+ photoType=t;
+ $('btnOpening').className='py-2 rounded-lg font-bold '+(t==='Opening'?'bg-green-800 text-white':'border');
+ $('btnClosing').className='py-2 rounded-lg font-bold '+(t==='Closing'?'bg-green-800 text-white':'border');
 }
 function saveStockPhoto(e){
-  const file=e.target.files[0];if(!file)return;
-  const img=new Image(),url=URL.createObjectURL(file);
-  img.onload=()=>{
-    const scale=Math.min(1,700/img.width),c=document.createElement('canvas');
-    c.width=img.width*scale;c.height=img.height*scale;
-    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-    db.photos.unshift({id:Date.now(),date:new Date().toISOString(),type:photoType,note:$('photoNote').value.trim(),by:role,src:c.toDataURL('image/jpeg',0.6)});
-    $('photoNote').value='';e.target.value='';save();render();alert(photoType+' picture saved and synced');
-  };
-  img.src=url;
+ const file=e.target.files[0];if(!file)return;
+ const img=new Image(),url=URL.createObjectURL(file);
+ img.onload=()=>{
+  const scale=Math.min(1,700/img.width),c=document.createElement('canvas');
+  c.width=img.width*scale;c.height=img.height*scale;
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  db.photos.unshift({id:Date.now(),date:new Date().toISOString(),type:photoType,note:$('photoNote').value.trim(),by:userName||role,byUid:currentUid,src:c.toDataURL('image/jpeg',0.6)});
+  $('photoNote').value='';e.target.value='';save();render();alert(photoType+' picture saved and synced');
+ };
+ img.src=url;
 }
 function deletePhoto(id){if(role==='owner'&&confirm('Delete picture?')){db.photos=db.photos.filter(x=>x.id!==id);save();render();}}
 function deleteSale(id){
-  if(role!=='owner'||!confirm('Delete sale and return stock?'))return;
-  const s=db.sales.find(x=>x.id===id),b=db.brands.find(x=>x.name===s.brand);
-  if(b)b.stock+=s.qty;
-  db.sales=db.sales.filter(x=>x.id!==id);
-  db.debts=db.debts.filter(d=>d.saleId!==id);
-  save();render();
-}
-function changeStaffPin(){
-  const p=$('newStaffPin').value.trim();
-  if(p.length<4||p===db.ownerPin)return alert('Invalid staff PIN');
-  db.staffPin=p;save();alert('Staff PIN changed and synced');
+ if(role!=='owner'||!confirm('Delete sale and return stock?'))return;
+ const s=db.sales.find(x=>x.id===id),b=db.brands.find(x=>x.name===s.brand);
+ if(b)b.stock+=s.qty;
+ db.sales=db.sales.filter(x=>x.id!==id);
+ db.debts=db.debts.filter(d=>d.saleId!==id);
+ save();render();
 }
 function resetShop(){
-  if($('resetConfirm').value!=='DELETE')return alert('Type DELETE');
-  db.brands=[];db.sales=[];db.debts=[];db.photos=[];save();render();
+ if($('resetConfirm').value!=='DELETE')return alert('Type DELETE');
+ db.brands=[];db.sales=[];db.debts=[];db.photos=[];save();render();
 }
 function render(){
-  if(!db)return;
-  const today=new Date().toDateString(),todays=db.sales.filter(s=>new Date(s.date).toDateString()===today);
-  $('todaySales').textContent=money(todays.reduce((a,s)=>a+s.total,0));
-  $('todayBags').textContent=todays.reduce((a,s)=>a+s.qty,0);
-  $('todayProfit').textContent=money(todays.reduce((a,s)=>a+s.profit,0));
-  const cur=$('sellBrand').value;
-  $('sellBrand').innerHTML=db.brands.map(b=>`<option value="${b.id}">${b.name} (${b.stock} left)</option>`).join('');
-  if(cur)$('sellBrand').value=cur;
-  updateSellInfo();
-  $('stockValue').textContent=role==='owner'?'Stock value at cost: '+money(db.brands.reduce((a,b)=>a+b.cost*b.stock,0)):'';
-  $('stockList').innerHTML=db.brands.length?db.brands.map(b=>`
-    <div class="border rounded-xl p-3 flex justify-between">
-      <div><p class="font-bold">${b.name}</p><p class="text-xs text-gray-500">Selling: ${money(b.price)}${role==='owner'?' • Cost: '+money(b.cost):''}</p></div>
-      <p class="font-bold ${b.stock<10?'text-red-600':'text-green-800'}">${b.stock} bags</p>
-    </div>`).join(''):'<p class="text-sm text-gray-500">No brands yet.</p>';
-  $('photoList').innerHTML=db.photos.length?db.photos.map(p=>`
-    <div class="border rounded-xl overflow-hidden">
-      <img src="${p.src}" class="w-full">
-      <div class="p-3">
-        <p class="font-bold text-sm">${p.type==='Opening'?'🌅':'🌙'} ${p.type} Stock</p>
-        <p class="text-xs text-gray-500">${new Date(p.date).toLocaleString()} • by ${p.by}</p>
-        ${p.note?`<p class="text-sm mt-1">${p.note}</p>`:''}
-        ${role==='owner'?`<button onclick="deletePhoto(${p.id})" class="text-xs text-red-600 font-bold mt-2">Delete picture</button>`:''}
-      </div>
-    </div>`).join(''):'<p class="text-sm text-gray-500">No stock pictures yet.</p>';
-  const q=($('debtSearch').value||'').toLowerCase();
-  const debts=db.debts.filter(d=>(d.customer+' '+(d.phone||'')).toLowerCase().includes(q));
-  $('debtTotal').textContent='Total still owed: '+money(db.debts.reduce((a,d)=>a+(d.amount-d.paid),0));
-  $('debtList').innerHTML=debts.length?debts.map(d=>{
-    const bal=d.amount-d.paid;
-    return `<div class="bg-white rounded-2xl p-4 shadow">
-      <div class="flex justify-between"><p class="font-bold">${d.customer}</p><p class="font-bold ${bal?'text-red-600':'text-green-700'}">${bal?money(bal)+' owed':'PAID ✅'}</p></div>
-      <p class="text-xs text-gray-500">${new Date(d.date).toLocaleDateString()} • ${d.phone||'No phone'} • ${d.note||''}</p>
-      <p class="text-xs mt-1">Total: ${money(d.amount)} • Paid: ${money(d.paid)}</p>
-      <div class="flex gap-2 mt-3">
-        ${bal?`<button onclick="payDebt(${d.id})" class="flex-1 bg-green-800 text-white py-2 rounded-lg font-bold text-sm">Record Payment</button>`:''}
-        ${d.phone?`<a href="tel:${d.phone}" class="px-4 py-2 border rounded-lg font-bold text-sm">Call</a>`:''}
-        ${role==='owner'?`<button onclick="deleteDebt(${d.id})" class="px-3 py-2 text-red-600 font-bold text-sm">Delete</button>`:''}
-      </div>
-    </div>`;}).join(''):'<p class="text-sm text-gray-500 bg-white p-4 rounded-2xl">No debt records.</p>';
-  const total=db.sales.reduce((a,s)=>a+s.total,0);
-  $('reportSummary').innerHTML=`Total sales: <b>${money(total)}</b><br>Bags: <b>${db.sales.reduce((a,s)=>a+s.qty,0)}</b>`+(role==='owner'?`<br>Profit: <b>${money(db.sales.reduce((a,s)=>a+s.profit,0))}</b>`:'');
-  $('salesList').innerHTML=db.sales.length?db.sales.map(s=>`
-    <div class="border rounded-xl p-3">
-      <div class="flex justify-between"><p class="font-bold text-sm">${s.brand} x ${s.qty}</p><p class="font-bold text-sm">${money(s.total)}</p></div>
-      <p class="text-xs text-gray-500">${new Date(s.date).toLocaleString()} • ${s.payment} • ${s.customer||'Walk-in'}${role==='owner'?' • Profit: '+money(s.profit):''}</p>
-      ${role==='owner'?`<button onclick="deleteSale(${s.id})" class="text-xs text-red-600 font-bold">Delete</button>`:''}
-    </div>`).join(''):'<p class="text-sm text-gray-500">No sales yet.</p>';
+ if(!db)return;
+ const today=new Date().toDateString(),todays=db.sales.filter(s=>new Date(s.date).toDateString()===today);
+ $('todaySales').textContent=money(todays.reduce((a,s)=>a+s.total,0));
+ $('todayBags').textContent=todays.reduce((a,s)=>a+s.qty,0);
+ $('todayProfit').textContent=money(todays.reduce((a,s)=>a+s.profit,0));
+ const cur=$('sellBrand').value;
+ $('sellBrand').innerHTML=db.brands.map(b=>`<option value="${b.id}">${b.name} (${b.stock} left)</option>`).join('');
+ if(cur)$('sellBrand').value=cur;
+ updateSellInfo();
+ $('stockValue').textContent=role==='owner'?'Stock value at cost: '+money(db.brands.reduce((a,b)=>a+b.cost*b.stock,0)):'';
+ $('stockList').innerHTML=db.brands.length?db.brands.map(b=>`
+  <div class="border rounded-xl p-3 flex justify-between">
+   <div><p class="font-bold">${b.name}</p><p class="text-xs text-gray-500">Selling: ${money(b.price)}${role==='owner'?' • Cost: '+money(b.cost):''}</p></div>
+   <p class="font-bold ${b.stock<10?'text-red-600':'text-green-800'}">${b.stock} bags</p>
+  </div>`).join(''):'<p class="text-sm text-gray-500">No brands yet.</p>';
+ $('photoList').innerHTML=db.photos.length?db.photos.map(p=>`
+  <div class="border rounded-xl overflow-hidden">
+   <img src="${p.src}" class="w-full">
+   <div class="p-3">
+    <p class="font-bold text-sm">${p.type==='Opening'?'🌅':'🌙'} ${p.type} Stock</p>
+    <p class="text-xs text-gray-500">${new Date(p.date).toLocaleString()} • by ${p.by}</p>
+    ${p.note?`<p class="text-sm mt-1">${p.note}</p>`:''}
+    ${role==='owner'?`<button onclick="deletePhoto(${p.id})" class="text-xs text-red-600 font-bold mt-2">Delete picture</button>`:''}
+   </div>
+  </div>`).join(''):'<p class="text-sm text-gray-500">No stock pictures yet.</p>';
+ const q=($('debtSearch').value||'').toLowerCase();
+ const debts=db.debts.filter(d=>(d.customer+' '+(d.phone||'')).toLowerCase().includes(q));
+ $('debtTotal').textContent='Total still owed: '+money(db.debts.reduce((a,d)=>a+(d.amount-d.paid),0));
+ $('debtList').innerHTML=debts.length?debts.map(d=>{
+  const bal=d.amount-d.paid;
+  return `<div class="bg-white rounded-2xl p-4 shadow">
+   <div class="flex justify-between"><p class="font-bold">${d.customer}</p><p class="font-bold ${bal?'text-red-600':'text-green-700'}">${bal?money(bal)+' owed':'PAID ✅'}</p></div>
+   <p class="text-xs text-gray-500">${new Date(d.date).toLocaleDateString()} • ${d.phone||'No phone'} • ${d.note||''}</p>
+   <p class="text-xs mt-1">Total: ${money(d.amount)} • Paid: ${money(d.paid)}</p>
+   <div class="flex gap-2 mt-3">
+    ${bal?`<button onclick="payDebt(${d.id})" class="flex-1 bg-green-800 text-white py-2 rounded-lg font-bold text-sm">Record Payment</button>`:''}
+    ${d.phone?`<a href="tel:${d.phone}" class="px-4 py-2 border rounded-lg font-bold text-sm">Call</a>`:''}
+    ${role==='owner'?`<button onclick="deleteDebt(${d.id})" class="px-3 py-2 text-red-600 font-bold text-sm">Delete</button>`:''}
+   </div>
+  </div>`;}).join(''):'<p class="text-sm text-gray-500 bg-white p-4 rounded-2xl">No debt records.</p>';
+ const total=db.sales.reduce((a,s)=>a+s.total,0);
+ $('reportSummary').innerHTML=`Total sales: <b>${money(total)}</b><br>Bags: <b>${db.sales.reduce((a,s)=>a+s.qty,0)}</b>`+(role==='owner'?`<br>Profit: <b>${money(db.sales.reduce((a,s)=>a+s.profit,0))}</b>`:'');
+ $('salesList').innerHTML=db.sales.length?db.sales.map(s=>`
+  <div class="border rounded-xl p-3">
+   <div class="flex justify-between"><p class="font-bold text-sm">${s.brand} x ${s.qty}</p><p class="font-bold text-sm">${money(s.total)}</p></div>
+   <p class="text-xs text-gray-500">${new Date(s.date).toLocaleString()} • ${s.payment} • ${s.customer||'Walk-in'} • by ${s.by||''}${role==='owner'?' • Profit: '+money(s.profit):''}</p>
+   ${role==='owner'?`<button onclick="deleteSale(${s.id})" class="text-xs text-red-600 font-bold">Delete</button>`:''}
+  </div>`).join(''):'<p class="text-sm text-gray-500">No sales yet.</p>';
 }
 </script>
 </body>
